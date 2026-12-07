@@ -1,0 +1,92 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: proofpath
+      POSTGRES_USER: proofpath_owner
+      POSTGRES_PASSWORD: dev_owner_password_change_me
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U proofpath_owner -d proofpath"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  pubsub:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: ["gcloud", "beta", "emulators", "pubsub", "start", "--host-port=0.0.0.0:8085"]
+    ports:
+      - "8085:8085"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8085/ || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: proofpath-app:local
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      OWNER_DATABASE_URL: postgresql+psycopg://proofpath_owner:dev_owner_password_change_me@postgres:5432/proofpath
+      DATABASE_URL: postgresql+psycopg://proofpath_owner:dev_owner_password_change_me@postgres:5432/proofpath
+      DB_APP_PASSWORD: dev_app_password_change_me
+      DB_WORKER_PASSWORD: dev_worker_password_change_me
+    command: ["sh", "-c", "python -m proofpath.cli db-bootstrap && alembic upgrade head"]
+    restart: "no"
+
+  pubsub-init:
+    image: proofpath-app:local
+    build: .
+    depends_on:
+      pubsub:
+        condition: service_healthy
+    environment:
+      GCP_PROJECT_ID: proofpath-local
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      PUBSUB_SUBMISSIONS_TOPIC: projects/proofpath-local/topics/proof-submissions
+      PUBSUB_DLQ_TOPIC: projects/proofpath-local/topics/proof-submissions-dlq
+      EXPECTED_PUSH_SUBSCRIPTION: projects/proofpath-local/subscriptions/proof-submissions-worker-push
+      EXPECTED_DLQ_SUBSCRIPTION: projects/proofpath-local/subscriptions/proof-submissions-dlq-reconciler
+    command: ["python", "-m", "proofpath.cli", "pubsub-init"]
+    restart: "no"
+
+  api:
+    image: proofpath-app:local
+    build: .
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      pubsub-init:
+        condition: service_completed_successfully
+    environment:
+      PROOFPATH_SERVICE: api
+      ENVIRONMENT: local
+      GCP_PROJECT_ID: proofpath-local
+      DATABASE_URL: postgresql+psycopg://proofpath_app:dev_app_password_change_me@postgres:5432/proofpath
+      DB_POOL_SIZE: "3"
+      STORAGE_BACKEND: local
+      RAW_BUCKET_NAME: local-raw
+      LOCAL_BLOB_DIR: /app/var/blobs
+      LOCAL_BLOB_SIGNING_SECRET: dev-local-blob-signing-secret-change-in-prod
+      LOCAL_PUBLIC_BASE_URL: http://localhost:8000
+      MESSAGING_BACKEND: pubsub
+      PUBSUB_EMULATOR_HOST: pubsub:8085
+      PUBSUB_SUBMISSIONS_TOPIC: projects/proofpath-local/topics/proof-submissions
+      PUBSUB_DLQ_TOPIC: projects/proofpath-local/topics/proof-submissions-dlq
+      JWT_SIGNING_KEYS_JSON: '{"current_kid":"k2026a","keys":{"k2026a":"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="}}'
+      JWT_ISSUER: proofpath
+      JWT_AUDIENCE: proofpath-api
+      JWT_ACCESS_TTL_SECONDS: "3600"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./var/blobs:/app/var/blobs
+
+volumes:
+  pgdata:

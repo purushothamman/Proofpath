@@ -1,0 +1,68 @@
+{
+  "$defs": {
+    "MimeType": {
+      "enum": [
+        "application/pdf",
+        "image/png",
+        "image/jpeg"
+      ],
+      "title": "MimeType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "allowed_mime_types": {
+      "items": {
+        "$ref": "#/$defs/MimeType"
+      },
+      "minItems": 1,
+      "title": "Allowed Mime Types",
+      "type": "array"
+    },
+    "auto_verify_min_confidence": {
+      "default": 0.8,
+      "maximum": 0.99,
+      "minimum": 0.5,
+      "title": "Auto Verify Min Confidence",
+      "type": "number"
+    },
+    "daily_upload_limit_per_student": {
+      "default": 50,
+      "maximum": 500,
+      "minimum": 1,
+      "title": "Daily Upload Limit Per Student",
+      "type": "integer"
+    },
+    "max_file_size_bytes": {
+      "default": 10485760,
+      "maximum": 20971520,
+      "minimum": 1024,
+      "title": "Max File Size Bytes",
+      "type": "integer"
+    },
+    "max_pdf_pages": {
+      "default": 15,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Max Pdf Pages",
+      "type": "integer"
+    },
+    "max_replays_per_job": {
+      "default": 3,
+      "maximum": 10,
+      "minimum": 0,
+      "title": "Max Replays Per Job",
+      "type": "integer"
+    },
+    "signed_url_ttl_seconds": {
+      "default": 300,
+      "maximum": 900,
+      "minimum": 60,
+      "title": "Signed Url Ttl Seconds",
+      "type": "integer"
+    }
+  },
+  "title": "TenantPolicy",
+  "type": "object"
+}

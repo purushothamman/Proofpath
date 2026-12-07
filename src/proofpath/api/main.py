@@ -1,0 +1,149 @@
+"""Public FastAPI application factory for proofpath-api (ARCHITECTURE.md §1.3, §4)."""
+
+from __future__ import annotations
+
+import re
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from proofpath.adapters.gcs_storage import GcsBlobStorage
+from proofpath.adapters.local_storage import LocalBlobStorage
+from proofpath.adapters.memory_publisher import InMemoryPublisher
+from proofpath.adapters.pubsub_publisher import PubSubPublisher
+from proofpath.api.deps import AppContainer
+from proofpath.api.errors import register_error_handlers
+from proofpath.api.routers import admin, auth, credentials, dev_blobs, jobs, submissions
+from proofpath.config import Settings, get_settings
+from proofpath.contracts.api import HealthResponse, ReadyResponse
+from proofpath.db.engine import build_engine, build_session_factory, verify_runtime_db_role
+from proofpath.observability.logging import configure_logging
+from proofpath.ports.messaging import EventPublisher
+from proofpath.ports.storage import BlobStorage
+from proofpath.services.auth import JwtKeySet
+
+_REQ_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+
+
+def _build_storage(settings: Settings) -> BlobStorage:
+    if settings.storage_backend == "gcs":
+        return GcsBlobStorage(
+            settings.raw_bucket_name,
+            signing_service_account_email=settings.signing_service_account_email,
+        )
+    return LocalBlobStorage(
+        settings.local_blob_dir,
+        signing_secret=settings.local_blob_signing_secret.get_secret_value(),
+        public_base_url=settings.local_public_base_url,
+    )
+
+
+def _build_publisher(settings: Settings) -> EventPublisher:
+    if settings.messaging_backend == "memory":
+        return InMemoryPublisher()
+    return PubSubPublisher()
+
+
+def create_app(
+    settings: Settings | None = None,
+    *,
+    storage: BlobStorage | None = None,
+    publisher: EventPublisher | None = None,
+    verify_db_role_on_startup: bool = True,
+) -> FastAPI:
+    cfg = settings or get_settings()
+    configure_logging(service="api")
+
+    engine = build_engine(cfg.database_url, service="api", pool_size=cfg.db_pool_size)
+    session_factory = build_session_factory(engine)
+    resolved_storage = storage or _build_storage(cfg)
+    resolved_publisher = publisher or _build_publisher(cfg)
+    keyset = JwtKeySet(
+        cfg.jwt_signing_keys_json.get_secret_value(),
+        issuer=cfg.jwt_issuer,
+        audience=cfg.jwt_audience,
+        ttl_seconds=cfg.jwt_access_ttl_seconds,
+    )
+
+    container = AppContainer(
+        settings=cfg,
+        engine=engine,
+        session_factory=session_factory,
+        storage=resolved_storage,
+        publisher=resolved_publisher,
+        keyset=keyset,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        if verify_db_role_on_startup:
+            verify_runtime_db_role(engine)
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    app = FastAPI(
+        title="ProofPath API",
+        version="1.0.0",
+        description=(
+            "Multi-tenant credential verification and institutional placement analytics API"
+        ),
+        lifespan=lifespan,
+    )
+    app.state.container = container
+    register_error_handlers(app)
+
+    @app.middleware("http")
+    async def request_id_and_cache_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+        incoming = request.headers.get("x-request-id")
+        if incoming and _REQ_ID_RE.match(incoming):
+            req_id = incoming
+        else:
+            req_id = f"req_{secrets.token_hex(13).upper()}"
+        request.state.request_id = req_id
+        response: Response = await call_next(request)
+        response.headers["X-Request-ID"] = req_id
+        if request.url.path.startswith("/v1"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    # Mount public /v1 routers (NEVER mount /internal/* on proofpath-api)
+    app.include_router(auth.router)
+    app.include_router(submissions.router)
+    app.include_router(jobs.router)
+    app.include_router(credentials.router)
+    app.include_router(admin.router)
+    if cfg.environment == "local":
+        app.include_router(dev_blobs.router)
+
+    @app.get("/healthz", response_model=HealthResponse, tags=["health"])
+    def healthz() -> HealthResponse:
+        return HealthResponse(status="ok")
+
+    @app.get("/readyz", response_model=ReadyResponse, tags=["health"])
+    def readyz() -> Response:
+        try:
+            with engine.begin() as conn:
+                conn.execute(text("SELECT set_config('statement_timeout', '2000', true)"))
+                conn.execute(text("SELECT 1"))
+            return JSONResponse(status_code=200, content={"status": "ready", "db": "ok"})
+        except Exception:
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "db": "unavailable"},
+            )
+
+    return app
+
+
+def _default_app() -> FastAPI:
+    return create_app()
+
+
+# ASGI entrypoint for `uvicorn proofpath.api.main:app`
+app = _default_app()

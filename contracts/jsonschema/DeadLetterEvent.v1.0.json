@@ -1,0 +1,267 @@
+{
+  "$defs": {
+    "CredentialType": {
+      "enum": [
+        "INTERNSHIP_CERTIFICATE",
+        "COMPETITION_AWARD",
+        "COURSE_CERTIFICATION",
+        "ACADEMIC_TRANSCRIPT",
+        "RESUME",
+        "OTHER"
+      ],
+      "title": "CredentialType",
+      "type": "string"
+    },
+    "MimeType": {
+      "enum": [
+        "application/pdf",
+        "image/png",
+        "image/jpeg"
+      ],
+      "title": "MimeType",
+      "type": "string"
+    },
+    "SubmissionEvent": {
+      "additionalProperties": false,
+      "description": "Versioned submission event published to topic `proof-submissions`.",
+      "properties": {
+        "document_type_hint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CredentialType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "event_id": {
+          "format": "uuid",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "event_type": {
+          "enum": [
+            "submission.created",
+            "submission.replayed",
+            "submission.republished"
+          ],
+          "title": "Event Type",
+          "type": "string"
+        },
+        "file_size_bytes": {
+          "exclusiveMinimum": 0,
+          "maximum": 20971520,
+          "title": "File Size Bytes",
+          "type": "integer"
+        },
+        "job_id": {
+          "format": "uuid",
+          "title": "Job Id",
+          "type": "string"
+        },
+        "mime_type": {
+          "$ref": "#/$defs/MimeType"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "original_filename": {
+          "maxLength": 255,
+          "minLength": 1,
+          "title": "Original Filename",
+          "type": "string"
+        },
+        "raw_object_uri": {
+          "maxLength": 1024,
+          "pattern": "^(gs://[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]/|file://).+$",
+          "title": "Raw Object Uri",
+          "type": "string"
+        },
+        "replay_count": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Replay Count",
+          "type": "integer"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Request Id"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "student_id": {
+          "format": "uuid",
+          "title": "Student Id",
+          "type": "string"
+        },
+        "tenant_id": {
+          "format": "uuid",
+          "title": "Tenant Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "event_type",
+        "occurred_at",
+        "tenant_id",
+        "job_id",
+        "student_id",
+        "raw_object_uri",
+        "sha256",
+        "mime_type",
+        "file_size_bytes",
+        "original_filename",
+        "replay_count"
+      ],
+      "title": "SubmissionEvent",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Dead-letter event published by worker to topic `proof-submissions-dlq`.",
+  "properties": {
+    "attempt_count": {
+      "minimum": 0,
+      "title": "Attempt Count",
+      "type": "integer"
+    },
+    "delivery_attempt": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Delivery Attempt"
+    },
+    "error_code": {
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "title": "Error Code",
+      "type": "string"
+    },
+    "error_message": {
+      "maxLength": 1000,
+      "title": "Error Message",
+      "type": "string"
+    },
+    "error_retryable": {
+      "title": "Error Retryable",
+      "type": "boolean"
+    },
+    "event_id": {
+      "format": "uuid",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "event_type": {
+      "const": "submission.dead_lettered",
+      "title": "Event Type",
+      "type": "string"
+    },
+    "job_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Job Id"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "original_event": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SubmissionEvent"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "raw_payload_b64": {
+      "anyOf": [
+        {
+          "maxLength": 65536,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Raw Payload B64"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source": {
+      "const": "WORKER",
+      "title": "Source",
+      "type": "string"
+    },
+    "tenant_id": {
+      "anyOf": [
+        {
+          "format": "uuid",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tenant Id"
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_type",
+    "occurred_at",
+    "source",
+    "tenant_id",
+    "job_id",
+    "error_code",
+    "error_retryable",
+    "error_message",
+    "attempt_count",
+    "delivery_attempt",
+    "original_event",
+    "raw_payload_b64"
+  ],
+  "title": "DeadLetterEvent",
+  "type": "object"
+}

@@ -1,3 +1,4 @@
+docker compose ps -a
 # ProofPath — Engineering Memory Log
 
 Concise, factual engineering log tracking local environment setup, implementation notes against `ARCHITECTURE.md`, and phase verification status.

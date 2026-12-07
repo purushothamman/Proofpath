@@ -16,7 +16,8 @@ Concise, factual engineering log tracking local environment setup, implementatio
 | mypy | `2.4.1` | `strict = true` on `proofpath.contracts.*`, `proofpath.ports.*`, `proofpath.db.*` |
 | import-linter | `2.17` | Enforces all 4 Appendix D boundary contracts |
 | pytest | `9.2.0` | Unit (`tests/unit/`), adversarial RLS (`tests/rls/`), integration (`tests/integration/`) |
-| Local Backing Services | `postgres:16-alpine` (`5432`), `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` (`8085`) | Zero GCP credentials required locally |
+| Local Backing Services | `postgres:16-alpine` (`5432`), `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` (`8085`), `api` (`8000`), `worker` (`8001`), `local-pusher` | Zero GCP credentials required locally (`EXTRACTOR_BACKEND=fake`, `ANALYTICS_BACKEND=jsonl`) |
+| Phase 2 Runtime Deps | `pypdf[crypto]` `7.3.0`, `google-genai` `3.7.0`, `httpx` `0.29.0` (container), `tzdata` `2026.6` | `tzdata` ensures `ZoneInfo("Asia/Kolkata")` works on Windows; `uv.lock` refreshed |
 
 ---
 
@@ -37,35 +38,45 @@ Concise, factual engineering log tracking local environment setup, implementatio
 6. **OpenAPI & JSON Schema snapshots (§3.8, §4.1):**
    - `python -m proofpath.cli export-schemas` exports `contracts/jsonschema/{SubmissionEvent,DeadLetterEvent,ExtractedCredential,TenantPolicy}.v1.0.json` and `contracts/openapi.json` (built with `ENVIRONMENT=prod` so the local-only `/v1/dev/blobs/{key:path}` route is excluded from the canonical OpenAPI snapshot).
 7. **Single image in Docker Compose (§1.3, Appendix A):**
-   - `migrate`, `pubsub-init`, and `api` share `image: proofpath-app:local` built from `Dockerfile` (which copies `ARCHITECTURE.md` because `pyproject.toml` sets `readme = "ARCHITECTURE.md"`). `.dockerignore` excludes `.venv/`, caches, and `var/`.
+   - `migrate`, `pubsub-init`, `api`, `worker`, and `local-pusher` share `image: proofpath-app:local` built from `Dockerfile` (which copies `ARCHITECTURE.md` because `pyproject.toml` sets `readme = "ARCHITECTURE.md"`). `.dockerignore` excludes `.venv/`, caches, and `var/`.
+8. **API/Worker boundary & typed errors (§3.7, Appendix D):**
+   - `ProofPathError` lives in `proofpath.ports.extractor` and is re-exported by `proofpath.worker.errors` so `adapters/gemini_extractor.py` and `adapters/fake_extractor.py` never import `proofpath.worker.*`.
+   - `proofpath.worker.main` mounts only `/internal/*`, `/healthz`, and `/readyz`; `/internal/maintenance/sweep` enforces `X-CloudScheduler: true` + `User-Agent: Google-Cloud-Scheduler` (§4.6).
+9. **DLQ publish failure rollback vs `trg_jobs_guard` (§1.9.2 W-P, §2.6):**
+   - `trg_jobs_guard` forbids decrementing `attempt_count` except on `DEAD_LETTER -> QUEUED` replay. If `DeadLetterEvent` publish fails in W-P, the worker reverts `status` to `QUEUED` (`error_code='DLQ_PUBLISH_FAILED'`) without decrementing `attempt_count`; on retry, `attempt_count >= 5` enters W-5a directly into W-P without re-running extraction.
+10. **Admin replay column grants (§1.9.4, §2.8):**
+    - `services/replay.py` updates strictly the 9 columns granted to `proofpath_app` on `app.jobs` under `SELECT ... FOR UPDATE`, writes `JOB_REPLAY_REQUESTED` without `RETURNING`, and commits before publishing `submission.replayed` via `publish_and_mark()`.
 
 ---
 
-## 3. Phase 1 Completion Status & Verification Results
+## 3. Phase Completion Status & Verification Results
 
-**Status:** **COMPLETE & VERIFIED** (Phase 1 only — Phases 2–5 intentionally not built).
+- **Phase 1 (Multi-Tenant OLTP Core, RLS & Async Ingestion):** **COMPLETE & VERIFIED**
+- **Phase 2 (Idempotent Worker, Gemini Structured Outputs, Retries, DLQ & Replay):** **COMPLETE & VERIFIED**
+- **Phases 3–5:** Intentionally not built yet.
 
-### Verification Summary
+### Phase 2 Verification Summary
 - `ruff check .`: **PASS** (`All checks passed!`)
-- `ruff format --check .`: **PASS** (`54 files already formatted`)
-- `mypy src/proofpath`: **PASS** (`Success: no issues found in 44 source files`, strict on `contracts/`, `ports/`, `db/`)
-- `lint-imports`: **PASS** (`4 kept, 0 broken` — Contracts leaf, API/Worker isolation, API router `system_session` restriction, Thin UI purity)
-- `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`)
-- `pytest -v` (against live Docker `postgres:16-alpine` + Pub/Sub emulator): **24 passed, 0 failed, 0 skipped**
-  - `tests/unit/` (15 tests): Pydantic v2 strict contracts & invariants, filename sanitization, magic-byte sniffing, `LocalBlobStorage`, JWT `kid` rotation, log redaction, RBAC `require_roles` route audit, `/internal/*` 404 check, banned `SET LOCAL` scan, JSON Schema & OpenAPI snapshot drift check.
-  - `tests/rls/` (5 adversarial tests): runtime role safety self-check (`proofpath_app`/`proofpath_worker` pass, `proofpath_owner` rejected); unset context fail-closed (`SELECT` = 0 rows, `INSERT` fails SQLSTATE `42501`, `UPDATE` = 0 rows across all 4 tables); cross-tenant isolation across `student`, `placement_officer`, `admin` + cross-student isolation + cross-tenant `INSERT` denial; append-only `app.audit_logs` blocking `UPDATE`/`DELETE` with `42501` for `proofpath_owner`, `proofpath_app`, and `proofpath_worker`; `trg_jobs_guard` blocking `QUEUED -> COMPLETED` and immutable column updates + column-grant enforcement.
-  - `tests/integration/` (4 tests): `/healthz` & `/readyz`; full `POST /v1/submissions` flow (< 300 ms local), `SubmissionEvent` v1.0 validation, `published_at` update, `PUBLISH_DEFERRED` resilience, `Idempotency-Key` replay (`202` + `Idempotent-Replayed: true`) & conflict (`409`), `403`/`413`/`415`/`422`/`429` rejections, `GET /v1/jobs`, `GET /v1/jobs/{id}` (`Retry-After: 2`, cross-tenant/cross-student `404`), signed preview URL download, `GET /v1/credentials`, `GET /v1/me` (no protected attrs), `POST /v1/auth/password` token revocation, 5-failure login lockout, admin user CRUD & safety rails (`SELF_MODIFICATION_FORBIDDEN`), policy overrides, audit logs, and real Pub/Sub emulator publish/pull verification.
+- `ruff format --check .`: **PASS** (`75 files already formatted`)
+- `mypy src/proofpath`: **PASS** (`Success: no issues found in 61 source files`, strict on `contracts/`, `ports/`, `db/`)
+- `lint-imports`: **PASS** (`4 kept, 0 broken`)
+- `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`, including `/v1/jobs/{job_id}/replay` and `/v1/jobs:bulk-replay`)
+- `pytest -v` (live Docker `postgres:16-alpine` + Pub/Sub emulator): **33 passed, 0 failed, 0 skipped**
+  - `tests/unit/` (21 tests): Phase 1 contracts/helpers/security/snapshots (15) + Phase 2 exhaustive §3.7 error classifier & scrubbing, `pypdf[crypto]` preflight (text/scanned/image/encrypted/corrupt/page-limit/truncation), V1–V18 normalization & holder-name matching, deterministic `uuid5` `VerificationEventRow` & `JsonlAnalyticsSink`, mocked `GeminiExtractor` Structured Outputs & error mapping, worker route isolation, and `LocalPusher` backoff/10-attempt native DLQ forwarding (6).
+  - `tests/rls/` (5 adversarial tests): role safety, fail-closed unset context, cross-tenant/cross-student isolation, append-only `audit_logs`, `trg_jobs_guard` + column grants.
+  - `tests/integration/` (7 tests): Phase 1 API & Pub/Sub emulator (4) + Phase 2 happy path (text PDF, scanned PDF, PNG, `RESUME` + JSONL export), sequential & cross-student dedup (student `canonical_job_id` redaction), `asyncio.Barrier(2)` concurrent `uq_jobs_completed_sha` race recovery, terminal redelivery idempotency, permanent/transient/native-DLQ chaos, admin single & bulk replay (`403`/`409`/`202` -> `COMPLETED`), and sweeper `UNPUBLISHED`/`LEASE_EXPIRED` recovery (3).
+- **Live Docker Compose E2E (`api` -> `pubsub` -> `local-pusher` -> `worker` -> `postgres` + `./var/analytics`):** Verified end-to-end PDF upload transitioning `QUEUED -> COMPLETED` with JSONL event written, `api` returning `404` on `/internal/*`, and `worker` healthy on `:8001`.
 
 ---
 
-## 4. Exact Commands to Start & Verify Phase 1 Locally (Windows PowerShell)
+## 4. Exact Commands to Start & Verify Phase 1 + Phase 2 Locally (Windows PowerShell)
 
 ```powershell
 # 1. Build the unified proofpath-app image (DOCKER_BUILDKIT=0 avoids OneDrive reparse-point read errors)
 $env:DOCKER_BUILDKIT = '0'
 docker build -t proofpath-app:local .
 
-# 2. Start PostgreSQL 16, Pub/Sub emulator, DB bootstrap + Alembic migration, pubsub-init, and API
+# 2. Start PostgreSQL 16, Pub/Sub emulator, migrate, pubsub-init, API (:8000), Worker (:8001), and local-pusher
 docker compose up -d --no-build
 docker compose ps -a
 
@@ -74,9 +85,11 @@ docker compose exec -T `
   -e OWNER_DATABASE_URL="postgresql+psycopg://proofpath_owner:dev_owner_password_change_me@postgres:5432/proofpath" `
   api python -m proofpath.cli seed-demo
 
-# 4. Probe live API endpoints (confirm /internal/* returns 404)
+# 4. Probe live API & Worker endpoints (confirm /internal/* returns 404 on API)
 Invoke-RestMethod http://localhost:8000/healthz
 Invoke-RestMethod http://localhost:8000/readyz
+Invoke-RestMethod http://localhost:8001/healthz
+Invoke-RestMethod http://localhost:8001/readyz
 
 # 5. Run all linters, type checks, architecture boundary checks, contract snapshots, and full test suite
 .venv\Scripts\ruff.exe check .

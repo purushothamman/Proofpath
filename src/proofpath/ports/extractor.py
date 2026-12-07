@@ -1,4 +1,4 @@
-"""CredentialExtractor port protocol and DTOs (ARCHITECTURE.md §1.10, §3.4)."""
+"""Shared typed domain error for worker/extractor stages (ARCHITECTURE.md §3.7)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,15 @@ from uuid import UUID
 
 from proofpath.contracts.common import CredentialType, ExtractionMethod, MimeType
 from proofpath.contracts.extraction import GeminiCredentialExtraction
+
+
+class ProofPathError(RuntimeError):
+    """Typed failure carrying a normative §3.7 error_code."""
+
+    def __init__(self, code: str, message: str = "") -> None:
+        super().__init__(message or code)
+        self.code = code
+        self.message = message or code
 
 
 @dataclass(frozen=True, slots=True)

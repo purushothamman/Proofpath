@@ -15,9 +15,18 @@ from proofpath.api.deps import (
     get_request_id,
     require_roles,
 )
-from proofpath.contracts.api import JobDetail, JobListResponse, PreviewUrlResponse
+from proofpath.contracts.api import (
+    BulkReplayRequest,
+    BulkReplayResponse,
+    JobDetail,
+    JobListResponse,
+    PreviewUrlResponse,
+    ReplayAcceptedResponse,
+    ReplayRequest,
+)
 from proofpath.contracts.common import CredentialType, JobStatus, Role, VerificationLevel
 from proofpath.services.jobs_query import get_job_detail, issue_preview_url, list_jobs
+from proofpath.services.replay import bulk_replay_jobs, replay_job
 
 router = APIRouter(prefix="/v1", tags=["jobs"])
 
@@ -76,6 +85,49 @@ def read_preview_url(
         container.storage,
         principal,
         job_id=job_id,
+        request_id=get_request_id(request),
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.post("/jobs/{job_id}/replay", status_code=202, response_model=ReplayAcceptedResponse)
+def replay_single_job(
+    job_id: UUID,
+    body: ReplayRequest,
+    request: Request,
+    principal: Principal = Depends(require_roles(Role.ADMIN)),
+    container: AppContainer = Depends(get_container),
+) -> ReplayAcceptedResponse:
+    return replay_job(
+        session_factory=container.session_factory,
+        storage=container.storage,
+        publisher=container.publisher,
+        submissions_topic=container.settings.pubsub_submissions_topic,
+        principal=principal,
+        job_id=job_id,
+        reason=body.reason,
+        request_id=get_request_id(request),
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+
+
+@router.post("/jobs:bulk-replay", status_code=200, response_model=BulkReplayResponse)
+def replay_multiple_jobs(
+    body: BulkReplayRequest,
+    request: Request,
+    principal: Principal = Depends(require_roles(Role.ADMIN)),
+    container: AppContainer = Depends(get_container),
+) -> BulkReplayResponse:
+    return bulk_replay_jobs(
+        session_factory=container.session_factory,
+        storage=container.storage,
+        publisher=container.publisher,
+        submissions_topic=container.settings.pubsub_submissions_topic,
+        principal=principal,
+        job_ids=body.job_ids,
+        reason=body.reason,
         request_id=get_request_id(request),
         ip_address=get_client_ip(request),
         user_agent=request.headers.get("user-agent"),

@@ -21,6 +21,6 @@ RUN uv sync --no-dev
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
 USER appuser
 
-EXPOSE 8000
+EXPOSE 8000 8001
 
-CMD ["sh", "-c", "if [ \"$PROOFPATH_SERVICE\" = \"api\" ]; then exec uvicorn proofpath.api.main:app --host 0.0.0.0 --port ${PORT:-8000}; else echo \"Unsupported PROOFPATH_SERVICE=$PROOFPATH_SERVICE in Phase 1\" >&2; exit 1; fi"]
+CMD ["sh", "-c", "if [ \"$PROOFPATH_SERVICE\" = \"api\" ]; then exec uvicorn proofpath.api.main:app --host 0.0.0.0 --port ${PORT:-8000}; elif [ \"$PROOFPATH_SERVICE\" = \"worker\" ]; then exec uvicorn proofpath.worker.main:app --host 0.0.0.0 --port ${PORT:-8001}; else echo \"Unsupported PROOFPATH_SERVICE=$PROOFPATH_SERVICE in Phase 2\" >&2; exit 1; fi"]

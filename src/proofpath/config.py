@@ -1,9 +1,9 @@
 """Runtime configuration loaded via pydantic-settings (ARCHITECTURE.md Appendix B)."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -57,11 +57,13 @@ class Settings(BaseSettings):
     jwt_access_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
 
     # Worker & Extraction (Appendix B)
-    extractor_backend: Literal["fake", "gemini"] = "fake"
+    extractor_backend: Literal["fake", "gemini", "groq"] = "fake"
     gemini_backend: Literal["vertex", "developer_api"] = "vertex"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: int = Field(default=60, ge=1, le=300)
+    groq_api_key: SecretStr | None = None
+    groq_model: str = "openai/gpt-oss-20b"
     gemini_max_concurrency: int = Field(default=4, ge=1, le=32)
     worker_max_attempts: int = Field(default=5, ge=1, le=20)
     worker_lease_seconds: int = Field(default=360, ge=30, le=3600)
@@ -73,6 +75,14 @@ class Settings(BaseSettings):
 
     # Local push bridge
     worker_base_url: str = "http://worker:8001"
+
+    @model_validator(mode="after")
+    def _validate_extractor_keys(self) -> Self:
+        if self.extractor_backend == "groq" and (
+            self.groq_api_key is None or not self.groq_api_key.get_secret_value().strip()
+        ):
+            raise ValueError("GROQ_API_KEY is required when EXTRACTOR_BACKEND=groq")
+        return self
 
 
 @lru_cache(maxsize=1)

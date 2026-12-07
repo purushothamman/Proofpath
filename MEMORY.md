@@ -46,6 +46,9 @@ Concise, factual engineering log tracking local environment setup, implementatio
    - `trg_jobs_guard` forbids decrementing `attempt_count` except on `DEAD_LETTER -> QUEUED` replay. If `DeadLetterEvent` publish fails in W-P, the worker reverts `status` to `QUEUED` (`error_code='DLQ_PUBLISH_FAILED'`) without decrementing `attempt_count`; on retry, `attempt_count >= 5` enters W-5a directly into W-P without re-running extraction.
 10. **Admin replay column grants (§1.9.4, §2.8):**
     - `services/replay.py` updates strictly the 9 columns granted to `proofpath_app` on `app.jobs` under `SELECT ... FOR UPDATE`, writes `JOB_REPLAY_REQUESTED` without `RETURNING`, and commits before publishing `submission.replayed` via `publish_and_mark()`.
+11. **`GroqExtractor` adapter (`adapters/groq_extractor.py`):**
+    - Added optional `EXTRACTOR_BACKEND=groq` (`GROQ_API_KEY` required when enabled, `GROQ_MODEL` default `openai/gpt-oss-20b`) using `httpx.AsyncClient` with single-attempt explicit timeout and strict JSON Schema (`additionalProperties: false`, all properties `required` recursively).
+    - `MULTIMODAL` inputs and HTTP `400`/`401`/`403`/`404` map to permanent `LLM_REQUEST_REJECTED` (DLQ); `429` (`LLM_RATE_LIMITED`), `5xx`, and timeouts/connection errors (`LLM_UNAVAILABLE`) are retryable.
 
 ---
 

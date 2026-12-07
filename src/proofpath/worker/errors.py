@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import httpx
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SATimeoutError
 
@@ -41,6 +42,19 @@ def classify(exc: BaseException) -> tuple[str, bool]:
     if isinstance(exc, ProofPathError):
         code = exc.code if exc.code in ERROR_RETRYABLE else "UNEXPECTED_ERROR"
         return code, ERROR_RETRYABLE[code]
+    if isinstance(exc, httpx.TimeoutException):
+        return "LLM_UNAVAILABLE", True
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        if status == 429:
+            return "LLM_RATE_LIMITED", True
+        if status >= 500:
+            return "LLM_UNAVAILABLE", True
+        if status in (400, 401, 403, 404):
+            return "LLM_REQUEST_REJECTED", False
+        return "LLM_UNAVAILABLE", True
+    if isinstance(exc, httpx.RequestError):
+        return "LLM_UNAVAILABLE", True
     if isinstance(exc, ArtifactNotFoundError):
         return "ARTIFACT_NOT_FOUND", False
     if isinstance(exc, StorageError):

@@ -14,6 +14,7 @@ from sqlalchemy import text
 from proofpath.adapters.fake_extractor import FakeExtractor
 from proofpath.adapters.gcs_storage import GcsBlobStorage
 from proofpath.adapters.gemini_extractor import GeminiExtractor
+from proofpath.adapters.groq_extractor import GroqExtractor
 from proofpath.adapters.jsonl_analytics import JsonlAnalyticsSink, NullAnalyticsSink
 from proofpath.adapters.local_storage import LocalBlobStorage
 from proofpath.adapters.memory_publisher import InMemoryPublisher
@@ -62,6 +63,12 @@ def _build_extractor(settings: Settings) -> CredentialExtractor:
             api_key=settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
             model=settings.gemini_model,
             timeout_seconds=settings.gemini_timeout_seconds,
+        )
+    if settings.extractor_backend == "groq":
+        return GroqExtractor(
+            api_key=settings.groq_api_key.get_secret_value() if settings.groq_api_key else "",
+            model=settings.groq_model,
+            timeout_seconds=float(settings.gemini_timeout_seconds),
         )
     return FakeExtractor()
 

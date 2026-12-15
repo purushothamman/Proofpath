@@ -154,5 +154,15 @@ services:
     command: ["python", "-m", "proofpath.devtools.local_pusher"]
     restart: unless-stopped
 
+  ui:
+    image: proofpath-ui:local
+    build:
+      context: .
+      dockerfile: Dockerfile.ui
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
 volumes:
   pgdata:

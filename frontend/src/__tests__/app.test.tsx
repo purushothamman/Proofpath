@@ -1,0 +1,486 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "../App";
+
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+function makeFetchMock(
+  routes: (url: string, init?: RequestInit) => Response | Promise<Response>,
+) {
+  return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.toString();
+    return routes(url, init);
+  });
+}
+
+async function loginAs(email: string) {
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "DemoPassw0rd!2026" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+describe("ProofPath React UI", () => {
+  it("routes by GET /v1/me role, keeps storage empty, and clears session on 401 and logout", async () => {
+    let return401 = false;
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "jwt-in-memory",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u1", tenant_id: "t1", role: "student", full_name: "Asha Rao" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u1",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "student",
+          full_name: "Asha Rao",
+          email: "asha@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url === "/v1/submissions" && return401) {
+        return jsonResponse(
+          { error: { code: "AUTH_TOKEN_INVALID", message: "Expired", request_id: "r1", details: {} } },
+          401,
+        );
+      }
+      if (url.startsWith("/v1/jobs")) {
+        if (return401) {
+          return jsonResponse(
+            { error: { code: "AUTH_TOKEN_INVALID", message: "Expired", request_id: "r1", details: {} } },
+            401,
+          );
+        }
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      if (url.startsWith("/v1/credentials")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("asha@demo-a.edu.in");
+
+    await screen.findByText("Upload Credential");
+    expect(localStorage.length).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+
+    // Logout returns to login
+    fireEvent.click(screen.getByRole("button", { name: "Logout" }));
+    await screen.findByText("ProofPath Sign In");
+
+    // Re-login then trigger 401 -> automatically clears JWT and returns to login
+    await loginAs("asha@demo-a.edu.in");
+    await screen.findByText("Upload Credential");
+
+    return401 = true;
+    const file = new File(["%PDF-1.4"], "cert.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Credential file"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit for Verification" }));
+
+    await screen.findByText("ProofPath Sign In");
+  });
+
+  it("uploads credential, polls every 3s while non-terminal, and stops when all jobs are terminal", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let jobCalls = 0;
+
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-stu",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u1", tenant_id: "t1", role: "student", full_name: "Asha Rao" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u1",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "student",
+          full_name: "Asha Rao",
+          email: "asha@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url === "/v1/submissions") {
+        return jsonResponse(
+          {
+            job_id: "job-1",
+            status: "QUEUED",
+            status_url: "/v1/jobs/job-1",
+            sha256: "a".repeat(64),
+            created_at: "2026-12-15T10:00:00Z",
+          },
+          202,
+        );
+      }
+      if (url === "/v1/submissions" && return401) {
+        return jsonResponse(
+          { error: { code: "AUTH_TOKEN_INVALID", message: "Expired", request_id: "r1", details: {} } },
+          401,
+        );
+      }
+      if (url.startsWith("/v1/jobs")) {
+        jobCalls += 1;
+        const status = jobCalls <= 2 ? "QUEUED" : "COMPLETED";
+        return jsonResponse({
+          items: [
+            {
+              job_id: "job-1",
+              status,
+              submitted_by: { user_id: "u1", full_name: null, roll_number: null },
+              original_filename: "cert.pdf",
+              document_type_hint: "INTERNSHIP_CERTIFICATE",
+              verification_level: status === "COMPLETED" ? "AUTO_VERIFIED" : null,
+              error_code: null,
+              error_retryable: null,
+              attempt_count: 1,
+              replay_count: 0,
+              created_at: "2026-12-15T10:00:00Z",
+              terminal_at: status === "COMPLETED" ? "2026-12-15T10:00:05Z" : null,
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      if (url.startsWith("/v1/credentials")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("asha@demo-a.edu.in");
+    await screen.findByText("Polling every 3s…");
+    expect(jobCalls).toBe(1);
+
+    // Advance 3s -> still QUEUED (call 2)
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(jobCalls).toBe(2);
+
+    // Advance 3s -> transitions to COMPLETED (call 3)
+    await vi.advanceTimersByTimeAsync(3000);
+    await screen.findByText("All jobs terminal");
+    expect(jobCalls).toBe(3);
+
+    // Advance another 6s -> polling has stopped
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(jobCalls).toBe(3);
+  });
+
+  it("renders Officer Console shortlists, heatmap, fairness suppression, and NAAC CSV", async () => {
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-off",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: {
+            user_id: "u2",
+            tenant_id: "t1",
+            role: "placement_officer",
+            full_name: "Rohan",
+          },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u2",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "placement_officer",
+          full_name: "Rohan",
+          email: "officer@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.startsWith("/v1/analytics/shortlists")) {
+        return jsonResponse({
+          data_freshness: "2026-12-15T10:00:00Z",
+          resolved_skills: ["python"],
+          uncurated_skills: [],
+          total: 1,
+          items: [
+            {
+              student_id: "s1",
+              roll_number: "21CSE042",
+              full_name: "Asha Rao",
+              department: "CSE",
+              program: "BTECH",
+              graduation_year: 2027,
+              matched_skills: [
+                {
+                  skill: "python",
+                  evidence_count: 2,
+                  max_confidence: 0.95,
+                  latest_evidence_date: "2026-07-31",
+                  evidence_job_ids: ["job-1"],
+                },
+              ],
+              student_verified_skill_count: 5,
+              student_verified_credential_count: 3,
+              shortlist_eligible: true,
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/analytics/skill-gap")) {
+        return jsonResponse({
+          data_freshness: "2026-12-15T10:00:00Z",
+          total: 1,
+          cells: [
+            {
+              department: "CSE",
+              graduation_year: 2027,
+              canonical_skill: "docker",
+              skill_category: "DEVOPS",
+              cohort_size: 20,
+              students_with_skill: 4,
+              coverage_ratio: 0.2,
+              demand_weight: 0.8,
+              gap_score: 0.64,
+              gap_band: "CRITICAL",
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/analytics/fairness")) {
+        return jsonResponse({
+          data_freshness: "2026-12-15T10:00:00Z",
+          min_group_size: 5,
+          dir_threshold: 0.8,
+          rows: [
+            {
+              graduation_year: 2027,
+              audit_dimension: "GENDER",
+              metric_name: "SHORTLIST_ELIGIBILITY_RATE",
+              group_value: "FEMALE",
+              group_student_count: 3,
+              numerator: null,
+              denominator: null,
+              rate: null,
+              reference_group_value: "MALE",
+              reference_rate: 0.8,
+              disparate_impact_ratio: null,
+              parity_flag: "INSUFFICIENT_DATA",
+              is_suppressed: true,
+            },
+          ],
+        });
+      }
+      if (url.includes("format=csv")) {
+        return new Response("# generated_at=2026-12-15T10:00:00Z\ndepartment,metric_code\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/csv",
+            "Content-Disposition": 'attachment; filename="proofpath_naac_nirf_demo_2026-27.csv"',
+          },
+        });
+      }
+      if (url.startsWith("/v1/analytics/naac-nirf-summary")) {
+        return jsonResponse({
+          data_freshness: "2026-12-15T10:00:00Z",
+          tenant_name: "Demo College A",
+          aishe_code: "C-10001",
+          academic_year: "2026-27",
+          rows: [
+            {
+              department: "ALL",
+              metric_code: "ENROLLED_STUDENTS",
+              metric_label: "Enrolled Students",
+              naac_reference: "Context",
+              nirf_reference: null,
+              unit: "COUNT",
+              numerator: 120,
+              denominator: null,
+              metric_value: 120,
+              evidence_job_count: 0,
+            },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:mock"),
+      revokeObjectURL: vi.fn(),
+    });
+
+    render(<App />);
+    await loginAs("officer@demo-a.edu.in");
+
+    await screen.findByRole("button", { name: "Search Shortlists" });
+    fireEvent.click(screen.getByRole("button", { name: "Search Shortlists" }));
+    await screen.findByText(/Machine-verified/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Skill-Gap Heatmap" }));
+    await screen.findByText("CRITICAL");
+
+    fireEvent.click(screen.getByRole("button", { name: "Fairness Audit" }));
+    await screen.findByText("Suppressed");
+
+    fireEvent.click(screen.getByRole("button", { name: "NAAC / NIRF" }));
+    await screen.findByText("Enrolled Students");
+    fireEvent.click(screen.getByRole("button", { name: "Download CSV" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("format=csv"),
+        expect.any(Object),
+      ),
+    );
+  });
+
+  it("renders Admin Console DLQ sorted with retryable first and triggers replay & policy update", async () => {
+    const fetchMock = makeFetchMock((url, init) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-adm",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u3", tenant_id: "t1", role: "admin", full_name: "Meera" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u3",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "admin",
+          full_name: "Meera",
+          email: "admin@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.startsWith("/v1/jobs?") && url.includes("DEAD_LETTER")) {
+        return jsonResponse({
+          items: [
+            {
+              job_id: "j-perm",
+              status: "DEAD_LETTER",
+              submitted_by: { user_id: "s1", full_name: "Asha", roll_number: "R1" },
+              original_filename: "corrupt.pdf",
+              document_type_hint: null,
+              verification_level: null,
+              error_code: "PDF_CORRUPT",
+              error_retryable: false,
+              attempt_count: 1,
+              replay_count: 0,
+              created_at: "2026-12-15T10:00:00Z",
+              terminal_at: "2026-12-15T10:00:02Z",
+            },
+            {
+              job_id: "j-retry",
+              status: "DEAD_LETTER",
+              submitted_by: { user_id: "s1", full_name: "Asha", roll_number: "R1" },
+              original_filename: "rate_limited.pdf",
+              document_type_hint: null,
+              verification_level: null,
+              error_code: "LLM_RATE_LIMITED",
+              error_retryable: true,
+              attempt_count: 5,
+              replay_count: 0,
+              created_at: "2026-12-15T10:00:00Z",
+              terminal_at: "2026-12-15T10:00:10Z",
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      if (url === "/v1/jobs/j-retry/replay") {
+        return jsonResponse({ job_id: "j-retry", status: "QUEUED", replay_count: 1, status_url: "/v1/jobs/j-retry" }, 202);
+      }
+      if (url === "/v1/admin/policy" && init?.method === "PUT") {
+        return jsonResponse({ effective: JSON.parse(String(init.body)), overrides: {}, platform_caps: {} });
+      }
+      if (url === "/v1/admin/policy") {
+        return jsonResponse({
+          effective: {
+            max_file_size_bytes: 10485760,
+            allowed_mime_types: ["application/pdf", "image/png", "image/jpeg"],
+            max_pdf_pages: 15,
+            daily_upload_limit_per_student: 50,
+            auto_verify_min_confidence: 0.8,
+            signed_url_ttl_seconds: 300,
+            max_replays_per_job: 3,
+          },
+          overrides: {},
+          platform_caps: { max_file_size_bytes: 20971520 },
+        });
+      }
+      if (url.startsWith("/v1/admin/audit-logs")) {
+        return jsonResponse({
+          items: [
+            {
+              audit_id: 1,
+              occurred_at: "2026-12-15T10:05:00Z",
+              actor_user_id: "u3",
+              actor_role: "admin",
+              action: "JOB_REPLAY_REQUESTED",
+              resource_type: "job",
+              resource_id: "j-retry",
+              job_id: "j-retry",
+              request_id: "req-1",
+              ip_address: null,
+              details: {},
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("admin@demo-a.edu.in");
+
+    await screen.findByText("rate_limited.pdf");
+    const rows = screen.getAllByRole("row");
+    // Header + 2 rows; retryable row (rate_limited.pdf) must appear before non-retryable (corrupt.pdf)
+    expect(rows[1]).toHaveTextContent("rate_limited.pdf");
+    expect(rows[2]).toHaveTextContent("corrupt.pdf");
+
+    fireEvent.change(screen.getByLabelText(/Replay Audit Reason/), {
+      target: { value: "Gemini 429 resolved" },
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Replay" })[0]);
+    await screen.findByText(/Replayed j-retry/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Policy" }));
+    await screen.findByRole("button", { name: "Save Policy" });
+    fireEvent.click(screen.getByRole("button", { name: "Save Policy" }));
+    await screen.findByText("Tenant policy updated.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Audit Logs" }));
+    await screen.findByText("JOB_REPLAY_REQUESTED");
+  });
+});

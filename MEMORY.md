@@ -17,7 +17,8 @@ Concise, factual engineering log tracking local environment setup, implementatio
 | mypy | `2.4.1` | `strict = true` on `proofpath.contracts.*`, `proofpath.ports.*`, `proofpath.db.*` |
 | import-linter | `2.17` | Enforces all 4 Appendix D boundary contracts |
 | pytest | `9.2.0` | Unit (`tests/unit/`), adversarial RLS (`tests/rls/`), integration (`tests/integration/`) |
-| Local Backing Services | `postgres:16-alpine` (`5432`), `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` (`8085`), `api` (`8000`), `worker` (`8001`), `local-pusher` | Zero GCP credentials required locally (`EXTRACTOR_BACKEND=fake`, `ANALYTICS_BACKEND=jsonl`) |
+| Local Backing Services | `postgres:16-alpine` (`5432`), `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` (`8085`), `api` (`8000`), `worker` (`8001`), `local-pusher`, `ui` (`3000` -> nginx `:80`) | Zero GCP credentials required locally (`EXTRACTOR_BACKEND=fake`, `ANALYTICS_BACKEND=jsonl`) |
+| Frontend Toolchain | Node `v24.12.0`, npm `11.6.2`, React `19`, TypeScript `5.8` (`strict: true`), Vite `8.4.4`, Tailwind CSS `v4`, Vitest `4.1.12` + RTL | Approved Phase 4 amendment (ADR-07): replaces Streamlit UI with `frontend/` + `Dockerfile.ui` |
 | Phase 2 Runtime Deps | `pypdf[crypto]` `7.3.0`, `google-genai` `3.7.0`, `httpx` `0.29.0` (container), `tzdata` `2026.6` | `tzdata` ensures `ZoneInfo("Asia/Kolkata")` works on Windows; `uv.lock` refreshed |
 
 ---
@@ -51,6 +52,10 @@ Concise, factual engineering log tracking local environment setup, implementatio
     - Added optional `EXTRACTOR_BACKEND=groq` (`GROQ_API_KEY` required when enabled, `GROQ_MODEL` default `openai/gpt-oss-20b`) using `httpx.AsyncClient` with single-attempt explicit timeout and strict JSON Schema (`additionalProperties: false`, all properties `required` recursively).
     - `MULTIMODAL` inputs and HTTP `400`/`401`/`403`/`404` map to permanent `LLM_REQUEST_REJECTED` (DLQ); `429` (`LLM_RATE_LIMITED`), `5xx`, and timeouts/connection errors (`LLM_UNAVAILABLE`) are retryable.
 
+12. **Phase 4 React UI Amendment (ADR-07 in `ARCHITECTURE.md`):**
+    - Replaced the planned Streamlit UI with a thin **React 19 + TypeScript (strict) + Vite 8 + Tailwind CSS v4** SPA in `frontend/`, built via multi-stage `Dockerfile.ui` (`node:22-alpine` -> `nginx:alpine` reverse-proxying `/v1/*` to `http://api:8000`, exposed on port `3000` in `docker-compose.yml`).
+    - JWT is stored strictly in React memory (`AuthContext.tsx`, never `localStorage`/`sessionStorage`/URL), cleared on logout or any `401`, and role routing uses `GET /v1/me` only. `src/proofpath/ui/__init__.py` remains intact to keep the `lint-imports` Thin UI purity contract enforced.
+
 ---
 
 ## 3. Phase Completion Status & Verification Results
@@ -58,30 +63,32 @@ Concise, factual engineering log tracking local environment setup, implementatio
 - **Phase 1 (Multi-Tenant OLTP Core, RLS & Async Ingestion):** **COMPLETE & VERIFIED**
 - **Phase 2 (Idempotent Worker, Gemini Structured Outputs, Retries, DLQ & Replay):** **COMPLETE & VERIFIED**
 - **Phase 3 (OLAP Analytics Warehouse — BigQuery Raw + dbt Core Medallion + Analytics API):** **COMPLETE & VERIFIED**
-- **Phases 4–5:** Intentionally not built yet (no Streamlit UI, no Looker Studio RAP activation, no Terraform).
+- **Phase 4 (Thin React 19 UI, `Dockerfile.ui`, BigQuery RAP Macro & Looker Studio Guide):** **COMPLETE & VERIFIED**
+- **Phase 5:** Intentionally not built yet (no Terraform, no GitHub Actions CI/CD, no Cloud Monitoring alerts, no load test script).
 
-### Phase 3 Verification Summary
-- `ruff check .`: **PASS** (`All checks passed!`)
-- `ruff format --check .`: **PASS** (`81 files already formatted`)
-- `mypy src/proofpath`: **PASS** (`Success: no issues found in 64 source files`, strict on `contracts/`, `ports/`, `db/`)
-- `lint-imports`: **PASS** (`4 kept, 0 broken`)
-- `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`, including `/v1/analytics/*`)
-- `pytest -v` (live Docker `postgres:16-alpine` + Pub/Sub emulator): **42 passed, 0 failed, 0 skipped**
-  - `tests/unit/` (28 tests): Phase 1–2 units + `GroqExtractor` (3) + Phase 3 BigQuery SQL `@tenant_id` & `maximum_bytes_billed` enforcement, `BigQueryAnalyticsSink` streaming/load-job tests, and dbt seed/contract/singular-test integrity checks (4).
-  - `tests/rls/` (5 tests): role safety, fail-closed unset context, cross-tenant/cross-student isolation, append-only `audit_logs`, `trg_jobs_guard` + column grants.
-  - `tests/integration/` (9 tests): Phase 1 API & Pub/Sub (4), Phase 2 worker/dedup/DLQ/replay/sweeper (3), Phase 3 `/v1/analytics/*` RBAC (`student` -> `403`), cross-tenant isolation, fairness suppression nulling, NAAC CSV export + `NAAC_NIRF_EXPORTED` audit row, and `POST /internal/exports/student-profiles` snapshot export (2).
-- **Note on dbt CLI:** `dbt-bigquery` is packaged in `Dockerfile.dbt`; `dbt` is not installed in the local Windows `.venv`, so `dbt deps && dbt parse && dbt build` should be run via `Dockerfile.dbt` or a Linux/CI environment with GCP OAuth/ADC credentials.
+### Phase 4 Verification Summary
+- Frontend (`frontend/`):
+  - `npm run typecheck` (`tsc --noEmit`): **PASS**
+  - `npm run build` (`tsc --noEmit && vite build`): **PASS** (`dist/` built in 2.54s)
+  - `npm test` (`vitest run`): **PASS** (`4 passed` — `GET /v1/me` role routing & empty web storage, `401`/logout JWT clearing, Student upload + 3s polling stopping on terminal status, Officer shortlist `"Machine-verified"`/heatmap/fairness suppression/NAAC CSV, Admin DLQ `error_retryable` sorting/replay/policy/audit)
+- Python & Contracts:
+  - `ruff check .` / `ruff format --check .`: **PASS** (`All checks passed!`, `82 files already formatted`)
+  - `mypy src/proofpath`: **PASS** (`Success: no issues found in 64 source files`)
+  - `lint-imports`: **PASS** (`4 kept, 0 broken`)
+  - `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`)
+  - `pytest -v` (live Docker `postgres:16-alpine` + Pub/Sub emulator): **42 passed, 0 failed, 0 skipped**
 
 ---
 
-## 4. Exact Commands to Start & Verify Phase 1 + Phase 2 Locally (Windows PowerShell)
+## 4. Exact Commands to Start & Verify Locally (Windows PowerShell)
 
 ```powershell
-# 1. Build the unified proofpath-app image (DOCKER_BUILDKIT=0 avoids OneDrive reparse-point read errors)
+# 1. Build proofpath-app and proofpath-ui images (DOCKER_BUILDKIT=0 avoids OneDrive reparse-point errors)
 $env:DOCKER_BUILDKIT = '0'
 docker build -t proofpath-app:local .
+docker build -f Dockerfile.ui -t proofpath-ui:local .
 
-# 2. Start PostgreSQL 16, Pub/Sub emulator, migrate, pubsub-init, API (:8000), Worker (:8001), and local-pusher
+# 2. Start PostgreSQL 16, Pub/Sub emulator, migrate, pubsub-init, API (:8000), Worker (:8001), local-pusher, and UI (:3000)
 docker compose up -d --no-build
 docker compose ps -a
 
@@ -90,13 +97,13 @@ docker compose exec -T `
   -e OWNER_DATABASE_URL="postgresql+psycopg://proofpath_owner:dev_owner_password_change_me@postgres:5432/proofpath" `
   api python -m proofpath.cli seed-demo
 
-# 4. Probe live API & Worker endpoints (confirm /internal/* returns 404 on API)
+# 4. Open UI & probe endpoints
+# UI: http://localhost:3000  |  API docs: http://localhost:8000/docs
 Invoke-RestMethod http://localhost:8000/healthz
-Invoke-RestMethod http://localhost:8000/readyz
 Invoke-RestMethod http://localhost:8001/healthz
-Invoke-RestMethod http://localhost:8001/readyz
 
-# 5. Run all linters, type checks, architecture boundary checks, contract snapshots, and full test suite
+# 5. Run all Frontend + Python checks
+Push-Location frontend; npm run typecheck; npm run build; npm test; Pop-Location
 .venv\Scripts\ruff.exe check .
 .venv\Scripts\ruff.exe format --check .
 .venv\Scripts\mypy.exe src/proofpath

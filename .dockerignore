@@ -8,3 +8,5 @@ __pycache__/
 *.pyc
 var/
 .env
+frontend/node_modules/
+frontend/dist/

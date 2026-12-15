@@ -1,0 +1,38 @@
+name: proofpath
+profile: proofpath
+config-version: 2
+require-dbt-version: [">=1.8.0", "<2.0.0"]
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+vars:
+  shortlist_min_verified_skills: 3
+  fairness_min_group_size: 5
+  fairness_dir_threshold: 0.8
+  gap_band_critical: 0.6
+  gap_band_high: 0.4
+  gap_band_moderate: 0.2
+  profile_snapshot_lookback_days: 14
+  staging_incremental_lookback_hours: 3
+  enable_row_access_policies: false
+
+seeds:
+  proofpath:
+    +schema: seeds
+    skill_aliases:   {+column_types: {alias: string, canonical_skill: string}}
+    skill_taxonomy:  {+column_types: {canonical_skill: string, skill_category: string, is_technical: bool}}
+    skill_demand:    {+column_types: {canonical_skill: string, demand_weight: float64}}
+    tenant_access_groups: {+column_types: {tenant_id: string, google_group: string}}
+
+models:
+  proofpath:
+    staging:      {+schema: staging,      +materialized: view}
+    intermediate: {+schema: intermediate, +materialized: table}
+    marts:
+      +schema: marts
+      +materialized: table
+      +contract: {enforced: true}
+      +post-hook: ["{{ apply_row_access_policies(this) }}"]

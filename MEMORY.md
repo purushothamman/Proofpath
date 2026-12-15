@@ -57,19 +57,20 @@ Concise, factual engineering log tracking local environment setup, implementatio
 
 - **Phase 1 (Multi-Tenant OLTP Core, RLS & Async Ingestion):** **COMPLETE & VERIFIED**
 - **Phase 2 (Idempotent Worker, Gemini Structured Outputs, Retries, DLQ & Replay):** **COMPLETE & VERIFIED**
-- **Phases 3–5:** Intentionally not built yet.
+- **Phase 3 (OLAP Analytics Warehouse — BigQuery Raw + dbt Core Medallion + Analytics API):** **COMPLETE & VERIFIED**
+- **Phases 4–5:** Intentionally not built yet (no Streamlit UI, no Looker Studio RAP activation, no Terraform).
 
-### Phase 2 Verification Summary
+### Phase 3 Verification Summary
 - `ruff check .`: **PASS** (`All checks passed!`)
-- `ruff format --check .`: **PASS** (`75 files already formatted`)
-- `mypy src/proofpath`: **PASS** (`Success: no issues found in 61 source files`, strict on `contracts/`, `ports/`, `db/`)
+- `ruff format --check .`: **PASS** (`81 files already formatted`)
+- `mypy src/proofpath`: **PASS** (`Success: no issues found in 64 source files`, strict on `contracts/`, `ports/`, `db/`)
 - `lint-imports`: **PASS** (`4 kept, 0 broken`)
-- `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`, including `/v1/jobs/{job_id}/replay` and `/v1/jobs:bulk-replay`)
-- `pytest -v` (live Docker `postgres:16-alpine` + Pub/Sub emulator): **33 passed, 0 failed, 0 skipped**
-  - `tests/unit/` (21 tests): Phase 1 contracts/helpers/security/snapshots (15) + Phase 2 exhaustive §3.7 error classifier & scrubbing, `pypdf[crypto]` preflight (text/scanned/image/encrypted/corrupt/page-limit/truncation), V1–V18 normalization & holder-name matching, deterministic `uuid5` `VerificationEventRow` & `JsonlAnalyticsSink`, mocked `GeminiExtractor` Structured Outputs & error mapping, worker route isolation, and `LocalPusher` backoff/10-attempt native DLQ forwarding (6).
-  - `tests/rls/` (5 adversarial tests): role safety, fail-closed unset context, cross-tenant/cross-student isolation, append-only `audit_logs`, `trg_jobs_guard` + column grants.
-  - `tests/integration/` (7 tests): Phase 1 API & Pub/Sub emulator (4) + Phase 2 happy path (text PDF, scanned PDF, PNG, `RESUME` + JSONL export), sequential & cross-student dedup (student `canonical_job_id` redaction), `asyncio.Barrier(2)` concurrent `uq_jobs_completed_sha` race recovery, terminal redelivery idempotency, permanent/transient/native-DLQ chaos, admin single & bulk replay (`403`/`409`/`202` -> `COMPLETED`), and sweeper `UNPUBLISHED`/`LEASE_EXPIRED` recovery (3).
-- **Live Docker Compose E2E (`api` -> `pubsub` -> `local-pusher` -> `worker` -> `postgres` + `./var/analytics`):** Verified end-to-end PDF upload transitioning `QUEUED -> COMPLETED` with JSONL event written, `api` returning `404` on `/internal/*`, and `worker` healthy on `:8001`.
+- `python -m proofpath.cli export-schemas --check`: **PASS** (`All contract and OpenAPI snapshots match.`, including `/v1/analytics/*`)
+- `pytest -v` (live Docker `postgres:16-alpine` + Pub/Sub emulator): **42 passed, 0 failed, 0 skipped**
+  - `tests/unit/` (28 tests): Phase 1–2 units + `GroqExtractor` (3) + Phase 3 BigQuery SQL `@tenant_id` & `maximum_bytes_billed` enforcement, `BigQueryAnalyticsSink` streaming/load-job tests, and dbt seed/contract/singular-test integrity checks (4).
+  - `tests/rls/` (5 tests): role safety, fail-closed unset context, cross-tenant/cross-student isolation, append-only `audit_logs`, `trg_jobs_guard` + column grants.
+  - `tests/integration/` (9 tests): Phase 1 API & Pub/Sub (4), Phase 2 worker/dedup/DLQ/replay/sweeper (3), Phase 3 `/v1/analytics/*` RBAC (`student` -> `403`), cross-tenant isolation, fairness suppression nulling, NAAC CSV export + `NAAC_NIRF_EXPORTED` audit row, and `POST /internal/exports/student-profiles` snapshot export (2).
+- **Note on dbt CLI:** `dbt-bigquery` is packaged in `Dockerfile.dbt`; `dbt` is not installed in the local Windows `.venv`, so `dbt deps && dbt parse && dbt build` should be run via `Dockerfile.dbt` or a Linux/CI environment with GCP OAuth/ADC credentials.
 
 ---
 

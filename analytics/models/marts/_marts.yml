@@ -1,0 +1,303 @@
+version: 2
+
+models:
+  - name: dim_skills
+    config:
+      contract: {enforced: true}
+    constraints:
+      - type: primary_key
+        columns: [canonical_skill]
+        warn_unenforced: false
+    columns:
+      - {name: canonical_skill, data_type: string, constraints: [{type: not_null}], data_tests: [unique]}
+      - name: skill_category
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values:
+                - PROGRAMMING_LANGUAGE
+                - FRAMEWORK
+                - CLOUD
+                - DATA
+                - AI_ML
+                - DEVOPS
+                - SECURITY
+                - TOOL
+                - DOMAIN
+                - SOFT_SKILL
+      - {name: is_technical, data_type: bool, constraints: [{type: not_null}]}
+      - {name: aliases, data_type: array<string>}
+      - name: demand_weight
+        data_type: float64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - {name: refreshed_at, data_type: timestamp, constraints: [{type: not_null}]}
+
+  - name: mart_verified_shortlists
+    config:
+      contract: {enforced: true}
+      cluster_by: [tenant_id, canonical_skill, graduation_year]
+    constraints:
+      - type: primary_key
+        columns: [shortlist_row_id]
+        warn_unenforced: false
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, student_id, canonical_skill]
+    columns:
+      - {name: shortlist_row_id, data_type: string, constraints: [{type: not_null}], data_tests: [unique]}
+      - name: tenant_id
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - relationships:
+              to: ref('int_students_enriched')
+              field: tenant_id
+      - {name: student_id, data_type: string, constraints: [{type: not_null}]}
+      - {name: roll_number, data_type: string, constraints: [{type: not_null}]}
+      - {name: full_name, data_type: string, constraints: [{type: not_null}]}
+      - {name: department, data_type: string, constraints: [{type: not_null}]}
+      - {name: program, data_type: string, constraints: [{type: not_null}]}
+      - {name: graduation_year, data_type: int64, constraints: [{type: not_null}]}
+      - {name: cohort_code, data_type: string}
+      - {name: canonical_skill, data_type: string, constraints: [{type: not_null}]}
+      - name: skill_category
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values:
+                - PROGRAMMING_LANGUAGE
+                - FRAMEWORK
+                - CLOUD
+                - DATA
+                - AI_ML
+                - DEVOPS
+                - SECURITY
+                - TOOL
+                - DOMAIN
+                - SOFT_SKILL
+                - UNCATEGORIZED
+      - name: evidence_count
+        data_type: int64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 1
+      - {name: evidence_job_ids, data_type: array<string>}
+      - {name: evidence_credential_types, data_type: array<string>}
+      - name: max_skill_confidence
+        data_type: float64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - {name: latest_evidence_date, data_type: date}
+      - {name: student_verified_skill_count, data_type: int64, constraints: [{type: not_null}]}
+      - {name: student_verified_credential_count, data_type: int64, constraints: [{type: not_null}]}
+      - {name: shortlist_eligible, data_type: bool, constraints: [{type: not_null}]}
+      - {name: refreshed_at, data_type: timestamp, constraints: [{type: not_null}]}
+
+  - name: mart_skill_gap_heatmap
+    config:
+      contract: {enforced: true}
+      cluster_by: [tenant_id, graduation_year, department]
+    constraints:
+      - type: primary_key
+        columns: [heatmap_cell_id]
+        warn_unenforced: false
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, graduation_year, department, canonical_skill]
+      - dbt_utils.expression_is_true:
+          expression: "students_with_skill <= cohort_size"
+    columns:
+      - {name: heatmap_cell_id, data_type: string, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: tenant_id, data_type: string, constraints: [{type: not_null}]}
+      - {name: graduation_year, data_type: int64, constraints: [{type: not_null}]}
+      - {name: department, data_type: string, constraints: [{type: not_null}]}
+      - {name: canonical_skill, data_type: string, constraints: [{type: not_null}]}
+      - {name: skill_category, data_type: string, constraints: [{type: not_null}]}
+      - name: cohort_size
+        data_type: int64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 1
+      - {name: students_with_skill, data_type: int64, constraints: [{type: not_null}]}
+      - name: coverage_ratio
+        data_type: float64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: demand_weight
+        data_type: float64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: gap_score
+        data_type: float64
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: gap_band
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values: [CRITICAL, HIGH, MODERATE, LOW, NOT_DEMANDED]
+      - {name: refreshed_at, data_type: timestamp, constraints: [{type: not_null}]}
+
+  - name: mart_fairness_audit
+    config:
+      contract: {enforced: true}
+      cluster_by: [tenant_id, graduation_year, audit_dimension]
+    constraints:
+      - type: primary_key
+        columns: [fairness_row_id]
+        warn_unenforced: false
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, graduation_year, audit_dimension, metric_name, group_value]
+    columns:
+      - {name: fairness_row_id, data_type: string, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: tenant_id, data_type: string, constraints: [{type: not_null}]}
+      - {name: graduation_year, data_type: int64, constraints: [{type: not_null}]}
+      - name: audit_dimension
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values: [GENDER, SOCIAL_CATEGORY, DEPARTMENT]
+      - name: metric_name
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values: [VERIFICATION_SUCCESS_RATE, SHORTLIST_ELIGIBILITY_RATE]
+      - {name: group_value, data_type: string, constraints: [{type: not_null}]}
+      - {name: group_student_count, data_type: int64, constraints: [{type: not_null}]}
+      - {name: numerator, data_type: int64}
+      - {name: denominator, data_type: int64}
+      - {name: rate, data_type: float64}
+      - {name: reference_group_value, data_type: string}
+      - {name: reference_rate, data_type: float64}
+      - {name: disparate_impact_ratio, data_type: float64}
+      - name: parity_flag
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values: [OK, REVIEW, INSUFFICIENT_DATA]
+      - {name: is_suppressed, data_type: bool, constraints: [{type: not_null}]}
+      - {name: min_group_size, data_type: int64, constraints: [{type: not_null}]}
+      - {name: refreshed_at, data_type: timestamp, constraints: [{type: not_null}]}
+
+  - name: mart_naac_nirf_summary
+    config:
+      contract: {enforced: true}
+      cluster_by: [tenant_id, academic_year, department]
+    constraints:
+      - type: primary_key
+        columns: [summary_row_id]
+        warn_unenforced: false
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, academic_year, department, metric_code]
+    columns:
+      - {name: summary_row_id, data_type: string, constraints: [{type: not_null}], data_tests: [unique]}
+      - {name: tenant_id, data_type: string, constraints: [{type: not_null}]}
+      - {name: tenant_name, data_type: string, constraints: [{type: not_null}]}
+      - {name: aishe_code, data_type: string}
+      - name: academic_year
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - dbt_utils.expression_is_true:
+              expression: "regexp_contains(academic_year, r'^\\d{4}-\\d{2}$')"
+      - {name: department, data_type: string, constraints: [{type: not_null}]}
+      - name: metric_code
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values:
+                - ENROLLED_STUDENTS
+                - STUDENTS_WITH_VERIFIED_INTERNSHIP
+                - PCT_STUDENTS_WITH_VERIFIED_INTERNSHIP
+                - VERIFIED_COMPETITION_AWARDS
+                - STUDENTS_WITH_VERIFIED_AWARD
+                - STUDENTS_WITH_VERIFIED_CERTIFICATION
+                - PCT_STUDENTS_WITH_VERIFIED_CERTIFICATION
+                - VERIFIED_CREDENTIALS_TOTAL
+                - PCT_FEMALE_ENROLLED
+                - NEEDS_REVIEW_CREDENTIALS
+                - DEAD_LETTER_SUBMISSIONS
+      - {name: metric_label, data_type: string, constraints: [{type: not_null}]}
+      - {name: naac_reference, data_type: string}
+      - {name: nirf_reference, data_type: string}
+      - name: unit
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests:
+          - accepted_values:
+              values: [COUNT, PERCENT]
+      - {name: numerator, data_type: int64}
+      - {name: denominator, data_type: int64}
+      - {name: metric_value, data_type: numeric}
+      - {name: is_suppressed, data_type: bool, constraints: [{type: not_null}]}
+      - {name: evidence_job_count, data_type: int64, constraints: [{type: not_null}]}
+      - {name: refreshed_at, data_type: timestamp, constraints: [{type: not_null}]}
+
+unit_tests:
+  - name: test_gap_band_thresholds
+    model: mart_skill_gap_heatmap
+    given:
+      - input: ref('int_students_enriched')
+        rows:
+          - {tenant_id: 't1', student_id: 's1', department: 'CSE', graduation_year: 2027, is_active: true}
+          - {tenant_id: 't1', student_id: 's2', department: 'CSE', graduation_year: 2027, is_active: true}
+      - input: ref('dim_skills')
+        rows:
+          - {canonical_skill: 'python', skill_category: 'PROGRAMMING_LANGUAGE', demand_weight: 0.8}
+          - {canonical_skill: 'docker', skill_category: 'DEVOPS', demand_weight: 0.5}
+          - {canonical_skill: 'go', skill_category: 'PROGRAMMING_LANGUAGE', demand_weight: 0.0}
+      - input: ref('int_credential_skills')
+        rows:
+          - {tenant_id: 't1', student_id: 's1', canonical_skill: 'go', skill_category: 'PROGRAMMING_LANGUAGE', credential_type: 'COURSE_CERTIFICATION', verification_level: 'AUTO_VERIFIED'}
+    expect:
+      rows:
+        - {canonical_skill: 'python', gap_band: 'CRITICAL'}
+        - {canonical_skill: 'docker', gap_band: 'HIGH'}
+        - {canonical_skill: 'go', gap_band: 'NOT_DEMANDED'}
+
+  - name: test_fairness_suppression_and_zero_ref_rate
+    model: mart_fairness_audit
+    given:
+      - input: ref('int_students_enriched')
+        rows:
+          - {tenant_id: 't1', student_id: 's1', department: 'CSE', graduation_year: 2027, gender_group: 'FEMALE', social_category_group: 'GEN', is_active: true}
+          - {tenant_id: 't1', student_id: 's2', department: 'CSE', graduation_year: 2027, gender_group: 'MALE', social_category_group: 'GEN', is_active: true}
+          - {tenant_id: 't1', student_id: 's3', department: 'CSE', graduation_year: 2027, gender_group: 'MALE', social_category_group: 'GEN', is_active: true}
+          - {tenant_id: 't1', student_id: 's4', department: 'CSE', graduation_year: 2027, gender_group: 'MALE', social_category_group: 'GEN', is_active: true}
+          - {tenant_id: 't1', student_id: 's5', department: 'CSE', graduation_year: 2027, gender_group: 'MALE', social_category_group: 'GEN', is_active: true}
+          - {tenant_id: 't1', student_id: 's6', department: 'CSE', graduation_year: 2027, gender_group: 'MALE', social_category_group: 'GEN', is_active: true}
+      - input: ref('int_student_submission_stats')
+        rows: []
+      - input: ref('mart_verified_shortlists')
+        rows: []
+    expect:
+      rows:
+        - {audit_dimension: 'GENDER', metric_name: 'SHORTLIST_ELIGIBILITY_RATE', group_value: 'FEMALE', is_suppressed: true, rate: null, parity_flag: 'INSUFFICIENT_DATA'}
+        - {audit_dimension: 'GENDER', metric_name: 'SHORTLIST_ELIGIBILITY_RATE', group_value: 'MALE', is_suppressed: false, rate: 0.0, disparate_impact_ratio: null, parity_flag: 'INSUFFICIENT_DATA'}

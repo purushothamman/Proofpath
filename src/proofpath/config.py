@@ -69,9 +69,12 @@ class Settings(BaseSettings):
     worker_lease_seconds: int = Field(default=360, ge=30, le=3600)
     worker_processing_budget_seconds: int = Field(default=240, ge=5, le=1800)
 
-    # Analytics sink (Phase 2: jsonl / null; Phase 3 adds bigquery)
+    # Analytics sink & BigQuery (Appendix B)
     analytics_backend: Literal["jsonl", "bigquery", "null"] = "jsonl"
     local_analytics_dir: str = "./var/analytics"
+    bq_raw_dataset: str = "raw"
+    bq_marts_dataset: str = "marts"
+    bq_max_bytes_billed: int = Field(default=1_073_741_824, ge=1_048_576)
 
     # Local push bridge
     worker_base_url: str = "http://worker:8001"

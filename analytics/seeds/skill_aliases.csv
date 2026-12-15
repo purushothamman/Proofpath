@@ -1,0 +1,341 @@
+alias,canonical_skill
+.net,asp.net core
+agile framework,agile
+agile programming,agile
+agile tool,agile
+airflow framework,airflow
+airflow programming,airflow
+airflow tool,airflow
+algorithms framework,algorithms
+algorithms programming,algorithms
+algorithms tool,algorithms
+amazon ec2 framework,amazon ec2
+amazon ec2 programming,amazon ec2
+amazon ec2 tool,amazon ec2
+amazon rds framework,amazon rds
+amazon rds programming,amazon rds
+amazon rds tool,amazon rds
+amazon s3 framework,amazon s3
+amazon s3 programming,amazon s3
+amazon s3 tool,amazon s3
+amazon web services,aws
+angular framework,angular
+angular programming,angular
+angular tool,angular
+angularjs,angular
+ansible framework,ansible
+ansible programming,ansible
+ansible tool,ansible
+apache airflow,airflow
+apache hadoop,hadoop
+apache kafka framework,apache kafka
+apache kafka programming,apache kafka
+apache kafka tool,apache kafka
+apache spark framework,apache spark
+apache spark programming,apache spark
+apache spark tool,apache spark
+argocd framework,argocd
+argocd programming,argocd
+argocd tool,argocd
+asp.net core framework,asp.net core
+asp.net core programming,asp.net core
+asp.net core tool,asp.net core
+aspnet core,asp.net core
+aws framework,aws
+aws lambda framework,aws lambda
+aws lambda programming,aws lambda
+aws lambda tool,aws lambda
+aws programming,aws
+aws tool,aws
+azure framework,azure
+azure functions framework,azure functions
+azure functions programming,azure functions
+azure functions tool,azure functions
+azure programming,azure
+azure tool,azure
+bash framework,bash
+bash programming,bash
+bash tool,bash
+bigquery framework,bigquery
+bigquery programming,bigquery
+bigquery tool,bigquery
+blockchain framework,blockchain
+blockchain programming,blockchain
+blockchain tool,blockchain
+bootstrap framework,bootstrap
+bootstrap programming,bootstrap
+bootstrap tool,bootstrap
+burp suite framework,burp suite
+burp suite programming,burp suite
+burp suite tool,burp suite
+c framework,c
+c plus plus,c++
+c programming,c
+c sharp,c#
+c tool,c
+c# framework,c#
+c# programming,c#
+c# tool,c#
+c++ framework,c++
+c++ programming,c++
+c++ tool,c++
+ci cd,ci/cd
+ci/cd framework,ci/cd
+ci/cd programming,ci/cd
+ci/cd tool,ci/cd
+cicd,ci/cd
+cloud pub sub,cloud pub/sub
+cloud pub/sub framework,cloud pub/sub
+cloud pub/sub programming,cloud pub/sub
+cloud pub/sub tool,cloud pub/sub
+cloud run framework,cloud run
+cloud run programming,cloud run
+cloud run tool,cloud run
+cloud security framework,cloud security
+cloud security programming,cloud security
+cloud security tool,cloud security
+cloud sql framework,cloud sql
+cloud sql programming,cloud sql
+cloud sql tool,cloud sql
+cloud storage framework,cloud storage
+cloud storage programming,cloud storage
+cloud storage tool,cloud storage
+cloudflare framework,cloudflare
+cloudflare programming,cloudflare
+cloudflare tool,cloudflare
+cn,computer networks
+communication framework,communication
+communication programming,communication
+communication tool,communication
+computer networks framework,computer networks
+computer networks programming,computer networks
+computer networks tool,computer networks
+computer vision framework,computer vision
+computer vision programming,computer vision
+computer vision tool,computer vision
+cpp,c++
+critical thinking framework,critical thinking
+critical thinking programming,critical thinking
+critical thinking tool,critical thinking
+cryptography framework,cryptography
+cryptography programming,cryptography
+cryptography tool,cryptography
+csharp,c#
+cv,computer vision
+cypress framework,cypress
+cypress programming,cypress
+cypress tool,cypress
+dart framework,dart
+dart programming,dart
+dart tool,dart
+data modeling framework,data modeling
+data modeling programming,data modeling
+data modeling tool,data modeling
+data structures framework,data structures
+data structures programming,data structures
+data structures tool,data structures
+data warehousing framework,data warehousing
+data warehousing programming,data warehousing
+data warehousing tool,data warehousing
+database management framework,database management
+database management programming,database management
+database management tool,database management
+dbms,database management
+dbt core,dbt
+dbt framework,dbt
+dbt programming,dbt
+dbt tool,dbt
+deep learning framework,deep learning
+deep learning programming,deep learning
+deep learning tool,deep learning
+distributed systems framework,distributed systems
+distributed systems programming,distributed systems
+distributed systems tool,distributed systems
+django framework,django
+django programming,django
+django tool,django
+dl,deep learning
+docker framework,docker
+docker programming,docker
+docker tool,docker
+dotnet,asp.net core
+dsa,data structures
+duckdb framework,duckdb
+duckdb programming,duckdb
+duckdb tool,duckdb
+ec2,amazon ec2
+ecmascript,javascript
+elasticsearch framework,elasticsearch
+elasticsearch programming,elasticsearch
+elasticsearch tool,elasticsearch
+elixir framework,elixir
+elixir programming,elixir
+elixir tool,elixir
+embedded systems framework,embedded systems
+embedded systems programming,embedded systems
+embedded systems tool,embedded systems
+es6,javascript
+etl framework,etl
+etl programming,etl
+etl tool,etl
+excel framework,excel
+excel programming,excel
+excel tool,excel
+express,express.js
+express.js framework,express.js
+express.js programming,express.js
+express.js tool,express.js
+expressjs,express.js
+fast api,fastapi
+fastapi framework,fastapi
+fastapi programming,fastapi
+fastapi tool,fastapi
+feature engineering framework,feature engineering
+feature engineering programming,feature engineering
+feature engineering tool,feature engineering
+figma framework,figma
+figma programming,figma
+figma tool,figma
+firebase framework,firebase
+firebase programming,firebase
+firebase tool,firebase
+flask framework,flask
+flask programming,flask
+flask tool,flask
+flutter framework,flutter
+flutter programming,flutter
+flutter tool,flutter
+gcp,google cloud
+gcs,cloud storage
+genai,generative ai
+generative ai framework,generative ai
+generative ai programming,generative ai
+generative ai tool,generative ai
+gha,github actions
+git framework,git
+git programming,git
+git tool,git
+github actions framework,github actions
+github actions programming,github actions
+github actions tool,github actions
+gitlab ci framework,gitlab ci
+gitlab ci programming,gitlab ci
+gitlab ci tool,gitlab ci
+go framework,go
+go programming,go
+go tool,go
+golang,go
+google cloud framework,google cloud
+google cloud platform,google cloud
+google cloud programming,google cloud
+google cloud tool,google cloud
+google pub/sub,cloud pub/sub
+gradle framework,gradle
+gradle programming,gradle
+gradle tool,gradle
+grafana framework,grafana
+grafana programming,grafana
+grafana tool,grafana
+graphql framework,graphql
+graphql programming,graphql
+graphql tool,graphql
+groovy framework,groovy
+groovy programming,groovy
+groovy tool,groovy
+hadoop framework,hadoop
+hadoop programming,hadoop
+haskell framework,haskell
+haskell programming,haskell
+haskell tool,haskell
+helm framework,helm
+helm programming,helm
+helm tool,helm
+heroku framework,heroku
+heroku programming,heroku
+heroku tool,heroku
+hibernate framework,hibernate
+hibernate programming,hibernate
+hibernate tool,hibernate
+hugging face framework,hugging face
+hugging face programming,hugging face
+hugging face tool,hugging face
+huggingface,hugging face
+iam framework,iam
+iam programming,iam
+iam tool,iam
+iot framework,iot
+iot programming,iot
+iot tool,iot
+java framework,java
+java programming,java
+java tool,java
+javascript framework,javascript
+javascript programming,javascript
+javascript tool,javascript
+jenkins framework,jenkins
+jenkins programming,jenkins
+jenkins tool,jenkins
+jira framework,jira
+jira programming,jira
+jira tool,jira
+js,javascript
+json web token,jwt
+jupyter framework,jupyter
+jupyter programming,jupyter
+jupyter tool,jupyter
+jwt framework,jwt
+jwt programming,jwt
+jwt tool,jwt
+k8s,kubernetes
+kafka,apache kafka
+keras framework,keras
+keras programming,keras
+keras tool,keras
+kotlin framework,kotlin
+kotlin programming,kotlin
+kotlin tool,kotlin
+kubernetes framework,kubernetes
+kubernetes programming,kubernetes
+large language models,llm
+microsoft azure,azure
+ml,machine learning
+mongo,mongodb
+ms excel,excel
+next,next.js
+nextjs,next.js
+nlp,natural language processing
+node,node.js
+nodejs,node.js
+oauth,oauth 2.0
+oauth2,oauth 2.0
+oop,object-oriented programming
+oops,object-oriented programming
+os,operating systems
+postgres,postgresql
+powerbi,power bi
+psql,postgresql
+pubsub,cloud pub/sub
+py,python
+pyspark,apache spark
+python 3,python
+python3,python
+qa,software testing
+rails,ruby on rails
+rds,amazon rds
+react.js,react
+reactjs,react
+rest apis,rest api
+restful api,rest api
+retrieval augmented generation,rag
+s3,amazon s3
+sklearn,scikit-learn
+spark,apache spark
+springboot,spring boot
+ssl,tls/ssl
+tf,tensorflow
+tls,tls/ssl
+ts,typescript
+visual studio code,vs code
+vscode,vs code
+vue,vue.js
+vuejs,vue.js

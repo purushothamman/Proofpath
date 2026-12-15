@@ -344,6 +344,75 @@ def cmd_export_schemas(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_bq_load_local(args: argparse.Namespace) -> int:
+    """Load ./var/analytics/*.jsonl into a personal dev BigQuery dataset (§1.10)."""
+    from google.cloud import bigquery
+
+    settings = get_settings()
+    analytics_dir = Path(args.input_dir or settings.local_analytics_dir).resolve()
+    dataset = args.dataset or settings.bq_raw_dataset
+    project = args.project_id or settings.gcp_project_id
+    client = bigquery.Client(project=project)
+
+    events_file = analytics_dir / "verification_events.jsonl"
+    if events_file.is_file():
+        rows = [
+            json.loads(line)
+            for line in events_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if rows:
+            table_id = f"{project}.{dataset}.verification_events"
+            job = client.load_table_from_json(
+                rows,
+                table_id,
+                job_config=bigquery.LoadJobConfig(
+                    write_disposition=bigquery.WriteDisposition.WRITE_APPEND
+                ),
+            )
+            job.result(timeout=60)
+            print(f"Loaded {len(rows)} verification events into {table_id}")
+
+    for snap_file in sorted(analytics_dir.glob("student_profile_snapshots_*.jsonl")):
+        rows = [
+            json.loads(line)
+            for line in snap_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if rows:
+            part = snap_file.stem.replace("student_profile_snapshots_", "").replace("-", "")
+            table_id = f"{project}.{dataset}.student_profile_snapshots${part}"
+            job = client.load_table_from_json(
+                rows,
+                table_id,
+                job_config=bigquery.LoadJobConfig(
+                    write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE
+                ),
+            )
+            job.result(timeout=60)
+            print(f"Loaded {len(rows)} profile snapshots into {table_id}")
+
+    tenants_file = analytics_dir / "tenant_snapshots.jsonl"
+    if tenants_file.is_file():
+        rows = [
+            json.loads(line)
+            for line in tenants_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if rows:
+            table_id = f"{project}.{dataset}.tenant_snapshots"
+            job = client.load_table_from_json(
+                rows,
+                table_id,
+                job_config=bigquery.LoadJobConfig(
+                    write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE
+                ),
+            )
+            job.result(timeout=60)
+            print(f"Loaded {len(rows)} tenant snapshots into {table_id}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="proofpath", description="ProofPath CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -370,6 +439,12 @@ def main(argv: list[str] | None = None) -> int:
     p_exp.add_argument("--output-dir", default="contracts")
     p_exp.add_argument("--check", action="store_true")
     p_exp.set_defaults(func=cmd_export_schemas)
+
+    p_bq = sub.add_parser("bq-load-local", help="Load local JSONL analytics into dev BigQuery")
+    p_bq.add_argument("--input-dir", default=None)
+    p_bq.add_argument("--dataset", default=None)
+    p_bq.add_argument("--project-id", default=None)
+    p_bq.set_defaults(func=cmd_bq_load_local)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

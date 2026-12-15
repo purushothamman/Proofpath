@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 
-from fastapi import FastAPI, Header, Request, Response
+from fastapi import Body, FastAPI, Header, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from proofpath.adapters.bq_analytics import BigQueryAnalyticsSink
 from proofpath.adapters.fake_extractor import FakeExtractor
 from proofpath.adapters.gcs_storage import GcsBlobStorage
 from proofpath.adapters.gemini_extractor import GeminiExtractor
@@ -30,7 +32,7 @@ from proofpath.ports.messaging import EventPublisher
 from proofpath.ports.storage import BlobStorage
 from proofpath.worker.consumer import WorkerConsumer
 from proofpath.worker.dlq_reconciler import reconcile_dlq_envelope
-from proofpath.worker.sweeper import run_maintenance_sweep
+from proofpath.worker.sweeper import export_student_profiles, run_maintenance_sweep
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,11 @@ def _build_extractor(settings: Settings) -> CredentialExtractor:
 
 
 def _build_analytics_sink(settings: Settings) -> AnalyticsSink:
+    if settings.analytics_backend == "bigquery":
+        return BigQueryAnalyticsSink(
+            project_id=settings.gcp_project_id,
+            raw_dataset=settings.bq_raw_dataset,
+        )
     if settings.analytics_backend == "jsonl":
         return JsonlAnalyticsSink(settings.local_analytics_dir)
     return NullAnalyticsSink()
@@ -165,6 +172,34 @@ def create_worker_app(
             return JSONResponse(status_code=200, content=counts)
         except Exception:
             logger.exception("Maintenance sweep failed")
+            return JSONResponse(status_code=503, content={"status": "unavailable"})
+
+    @app.post("/internal/exports/student-profiles")
+    def exports_student_profiles(
+        payload: dict[str, str] | None = Body(default=None),
+        x_cloudscheduler: str | None = Header(default=None, alias="X-CloudScheduler"),
+        user_agent: str | None = Header(default=None, alias="User-Agent"),
+    ) -> JSONResponse:
+        if x_cloudscheduler != "true" or user_agent != "Google-Cloud-Scheduler":
+            logger.warning(
+                "Unexpected caller headers on /internal/exports/student-profiles",
+                extra={"structured": {"event_code": "SECURITY_UNEXPECTED_SCHEDULER"}},
+            )
+            return JSONResponse(
+                status_code=403, content={"error": "Expected Cloud Scheduler headers"}
+            )
+        snap_date: date | None = None
+        if payload and payload.get("snapshot_date"):
+            snap_date = date.fromisoformat(payload["snapshot_date"])
+        try:
+            counts = export_student_profiles(
+                session_factory=session_factory,
+                analytics_sink=resolved_sink,
+                snapshot_date=snap_date,
+            )
+            return JSONResponse(status_code=200, content=counts)
+        except Exception:
+            logger.exception("Student profile snapshot export failed")
             return JSONResponse(status_code=503, content={"status": "unavailable"})
 
     @app.get("/healthz", response_model=HealthResponse, tags=["health"])

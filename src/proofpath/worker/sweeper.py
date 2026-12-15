@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID
 
@@ -10,9 +11,9 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from proofpath.config import Settings
-from proofpath.contracts.common import CredentialType, MimeType
+from proofpath.contracts.common import CredentialType, MimeType, Role
 from proofpath.db.context import auth_session, system_session
-from proofpath.db.models import Job
+from proofpath.db.models import Job, Tenant, User
 from proofpath.ports.analytics import AnalyticsSink
 from proofpath.ports.messaging import EventPublisher, PublishError
 from proofpath.services.audit import write_audit_log
@@ -121,3 +122,77 @@ def run_maintenance_sweep(
         "reexported": reexported,
         "by_reason": by_reason,
     }
+
+
+_LIST_TENANTS_SQL = text("SELECT tenant_id, slug, status FROM app.maint_list_tenants()")
+
+
+def _rfc3339(ts: datetime) -> str:
+    utc_ts = ts.astimezone(UTC) if ts.tzinfo is not None else ts.replace(tzinfo=UTC)
+    return utc_ts.isoformat().replace("+00:00", "Z")
+
+
+def export_student_profiles(
+    *,
+    session_factory: sessionmaker[Session],
+    analytics_sink: AnalyticsSink,
+    snapshot_date: date | None = None,
+) -> dict[str, int]:
+    """Export all tenants & student profiles in a single load job per run (§5.3)."""
+    now = datetime.now(UTC)
+    snap_date = snapshot_date or now.date()
+    snap_date_str = snap_date.isoformat()
+    snap_ts_str = _rfc3339(now)
+
+    with auth_session(session_factory) as session:
+        tenant_rows_raw = session.execute(_LIST_TENANTS_SQL).all()
+
+    student_rows: list[dict[str, Any]] = []
+    tenant_rows: list[dict[str, Any]] = []
+
+    for row in tenant_rows_raw:
+        tenant_id: UUID = row[0]
+        with system_session(session_factory, tenant_id) as session:
+            tenant = session.execute(
+                select(Tenant).where(Tenant.tenant_id == tenant_id)
+            ).scalar_one_or_none()
+            if tenant is None:
+                continue
+            tenant_rows.append(
+                {
+                    "snapshot_ts": snap_ts_str,
+                    "tenant_id": str(tenant.tenant_id),
+                    "slug": tenant.slug,
+                    "name": tenant.name,
+                    "aishe_code": tenant.aishe_code,
+                    "status": tenant.status,
+                }
+            )
+            students = (
+                session.execute(select(User).where(User.role == Role.STUDENT.value)).scalars().all()
+            )
+            for st in students:
+                student_rows.append(
+                    {
+                        "snapshot_date": snap_date_str,
+                        "snapshot_ts": snap_ts_str,
+                        "tenant_id": str(st.tenant_id),
+                        "student_id": str(st.user_id),
+                        "roll_number": st.roll_number or "",
+                        "full_name": st.full_name,
+                        "email": st.email,
+                        "department": st.department or "",
+                        "program": st.program or "",
+                        "admission_year": st.admission_year,
+                        "graduation_year": int(st.graduation_year or 0),
+                        "cohort_code": st.cohort_code,
+                        "gender": st.gender,
+                        "social_category": st.social_category,
+                        "is_active": bool(st.is_active),
+                        "created_at": _rfc3339(st.created_at),
+                    }
+                )
+
+    analytics_sink.load_profile_snapshot(student_rows, snap_date)
+    analytics_sink.load_tenant_snapshot(tenant_rows)
+    return {"tenants": len(tenant_rows), "students": len(student_rows)}

@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: int_job_terminal_state
+    description: Latest terminal event per (tenant_id, job_id); replays supersede prior DEAD_LETTER events.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, job_id]
+    columns:
+      - name: tenant_id
+        data_tests: [not_null]
+      - name: job_id
+        data_tests: [not_null]
+
+  - name: int_credentials_resolved
+    description: Entity-resolved credentials across semantically identical uploads per student.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          expression: "member_count >= 1"
+    columns:
+      - name: credential_entity_key
+        data_tests: [not_null, unique]
+      - name: tenant_id
+        data_tests: [not_null]
+      - name: student_id
+        data_tests: [not_null]
+      - name: canonical_job_id
+        data_tests: [not_null]
+      - name: verification_level
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [AUTO_VERIFIED, NEEDS_REVIEW, SELF_DECLARED]
+      - name: credential_academic_year
+        data_tests: [not_null]
+
+  - name: int_credential_skills
+    description: Normalized skills per resolved credential entity, mapped through skill_aliases and skill_taxonomy.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, credential_entity_key, canonical_skill]
+    columns:
+      - name: skill_category
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - PROGRAMMING_LANGUAGE
+                - FRAMEWORK
+                - CLOUD
+                - DATA
+                - AI_ML
+                - DEVOPS
+                - SECURITY
+                - TOOL
+                - DOMAIN
+                - SOFT_SKILL
+                - UNCATEGORIZED
+      - name: confidence
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+
+  - name: int_students_enriched
+    description: Active/inactive student profiles joined with tenant metadata and cohort_key.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, student_id]
+    columns:
+      - name: tenant_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_tenants')
+              field: tenant_id
+      - name: student_id
+        data_tests: [not_null]
+
+  - name: int_student_submission_stats
+    description: Per-student terminal job counts and verification parity numerator/denominator.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, student_id]
+      - dbt_utils.expression_is_true:
+          expression: "verification_numerator <= verification_denominator"
+
+unit_tests:
+  - name: test_academic_year_ist_boundary
+    model: int_credentials_resolved
+    given:
+      - input: ref('int_job_terminal_state')
+        rows:
+          - {tenant_id: 't1', job_id: 'j1', student_id: 's1', terminal_status: 'COMPLETED', credential_type: 'INTERNSHIP_CERTIFICATE', credential_title: 'Intern', issuer_name: 'Acme', issuer_name_normalized: 'acme', issue_date: '2026-06-30', end_date: null, event_ts: '2026-06-30T10:00:00Z', verification_level: 'AUTO_VERIFIED', overall_confidence: 0.9, skills: []}
+          - {tenant_id: 't1', job_id: 'j2', student_id: 's1', terminal_status: 'COMPLETED', credential_type: 'COURSE_CERTIFICATION', credential_title: 'Cert', issuer_name: 'Acme', issuer_name_normalized: 'acme', issue_date: '2026-07-01', end_date: null, event_ts: '2026-07-01T10:00:00Z', verification_level: 'AUTO_VERIFIED', overall_confidence: 0.9, skills: []}
+    expect:
+      rows:
+        - {canonical_job_id: 'j1', credential_academic_year: '2025-26'}
+        - {canonical_job_id: 'j2', credential_academic_year: '2026-27'}
+
+  - name: test_replay_supersession_in_terminal_state
+    model: int_job_terminal_state
+    given:
+      - input: ref('stg_verification_events')
+        rows:
+          - {event_id: 'e1', tenant_id: 't1', job_id: 'j1', student_id: 's1', terminal_status: 'DEAD_LETTER', replay_count: 0, event_ts: '2026-12-01T10:00:00Z', ingested_at: '2026-12-01T10:00:01Z'}
+          - {event_id: 'e2', tenant_id: 't1', job_id: 'j1', student_id: 's1', terminal_status: 'COMPLETED', replay_count: 1, event_ts: '2026-12-01T11:00:00Z', ingested_at: '2026-12-01T11:00:01Z'}
+    expect:
+      rows:
+        - {tenant_id: 't1', job_id: 'j1', terminal_status: 'COMPLETED', replay_count: 1}
+
+  - name: test_alias_normalization
+    model: int_credential_skills
+    given:
+      - input: ref('int_credentials_resolved')
+        rows:
+          - {tenant_id: 't1', credential_entity_key: 'k1', student_id: 's1', canonical_job_id: 'j1', credential_type: 'INTERNSHIP_CERTIFICATE', verification_level: 'AUTO_VERIFIED', skills: [{name: 'ReactJS', name_normalized: '  ReactJS ', confidence: 0.92}]}
+      - input: ref('skill_aliases')
+        rows:
+          - {alias: 'reactjs', canonical_skill: 'react'}
+      - input: ref('skill_taxonomy')
+        rows:
+          - {canonical_skill: 'react', skill_category: 'FRAMEWORK', is_technical: true}
+    expect:
+      rows:
+        - {tenant_id: 't1', credential_entity_key: 'k1', canonical_skill: 'react', skill_category: 'FRAMEWORK', is_taxonomy_match: true, confidence: 0.92}

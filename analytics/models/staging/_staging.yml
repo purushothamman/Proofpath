@@ -1,0 +1,149 @@
+version: 2
+
+models:
+  - name: stg_verification_events
+    description: Typed, deduplicated, JSON-flattened copy of raw.verification_events.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          expression: "terminal_status != 'COMPLETED' or (verification_level is not null and credential_type is not null)"
+      - dbt_utils.expression_is_true:
+          expression: "terminal_status != 'DUPLICATE_SKIPPED' or canonical_job_id is not null"
+    columns:
+      - name: event_id
+        data_tests: [not_null, unique]
+      - name: tenant_id
+        data_tests: [not_null]
+      - name: job_id
+        data_tests: [not_null]
+      - name: student_id
+        data_tests: [not_null]
+      - name: sha256
+        data_tests: [not_null]
+      - name: event_ts
+        data_tests: [not_null]
+      - name: event_date
+        data_tests: [not_null]
+      - name: ingested_at
+        data_tests: [not_null]
+      - name: submitted_at
+        data_tests: [not_null]
+      - name: terminal_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [COMPLETED, DUPLICATE_SKIPPED, DEAD_LETTER]
+      - name: event_schema_version
+        data_tests:
+          - accepted_values:
+              values: ['1.0']
+      - name: verification_level
+        data_tests:
+          - accepted_values:
+              values: [AUTO_VERIFIED, NEEDS_REVIEW, SELF_DECLARED]
+      - name: credential_type
+        data_tests:
+          - accepted_values:
+              values:
+                - INTERNSHIP_CERTIFICATE
+                - COMPETITION_AWARD
+                - COURSE_CERTIFICATION
+                - ACADEMIC_TRANSCRIPT
+                - RESUME
+                - OTHER
+      - name: mime_type
+        data_tests:
+          - accepted_values:
+              values: [application/pdf, image/png, image/jpeg]
+      - name: overall_confidence
+        data_tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: attempt_count
+        data_tests: [not_null]
+      - name: replay_count
+        data_tests: [not_null]
+      - name: file_size_bytes
+        data_tests: [not_null]
+
+  - name: stg_student_profiles
+    description: Latest student profile snapshot per (tenant_id, student_id).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [tenant_id, student_id]
+    columns:
+      - name: tenant_id
+        data_tests: [not_null]
+      - name: student_id
+        data_tests: [not_null]
+      - name: roll_number
+        data_tests: [not_null]
+      - name: department
+        data_tests: [not_null]
+      - name: graduation_year
+        data_tests: [not_null]
+      - name: gender_group
+        data_tests:
+          - accepted_values:
+              values: [FEMALE, MALE, NON_BINARY, UNDISCLOSED]
+      - name: social_category_group
+        data_tests:
+          - accepted_values:
+              values: [GEN, EWS, OBC, SC, ST, UNDISCLOSED]
+
+  - name: stg_tenants
+    description: Latest tenant snapshot per tenant_id.
+    columns:
+      - name: tenant_id
+        data_tests: [not_null, unique]
+      - name: status
+        data_tests:
+          - accepted_values:
+              values: [ACTIVE, SUSPENDED]
+
+  - name: skill_taxonomy
+    columns:
+      - name: canonical_skill
+        data_tests: [not_null, unique]
+      - name: skill_category
+        data_tests:
+          - not_null
+          - accepted_values:
+              values:
+                - PROGRAMMING_LANGUAGE
+                - FRAMEWORK
+                - CLOUD
+                - DATA
+                - AI_ML
+                - DEVOPS
+                - SECURITY
+                - TOOL
+                - DOMAIN
+                - SOFT_SKILL
+
+  - name: skill_aliases
+    columns:
+      - name: alias
+        data_tests: [not_null, unique]
+      - name: canonical_skill
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('skill_taxonomy')
+              field: canonical_skill
+
+  - name: skill_demand
+    columns:
+      - name: canonical_skill
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('skill_taxonomy')
+              field: canonical_skill
+      - name: demand_weight
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1

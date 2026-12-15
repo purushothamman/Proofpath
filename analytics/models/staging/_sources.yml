@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: "{{ env_var('BQ_RAW_DATASET', 'raw') }}"
+    tables:
+      - name: verification_events
+        loaded_at_field: ingested_at
+        freshness:
+          warn_after: {count: 24, period: hour}
+          error_after: {count: 72, period: hour}
+      - name: student_profile_snapshots
+        loaded_at_field: snapshot_ts
+        freshness:
+          warn_after: {count: 12, period: hour}
+          error_after: {count: 48, period: hour}
+      - name: tenant_snapshots
+        loaded_at_field: snapshot_ts

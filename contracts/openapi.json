@@ -783,6 +783,160 @@
         "title": "ExtractionWarning",
         "type": "string"
       },
+      "FairnessAuditRow": {
+        "properties": {
+          "audit_dimension": {
+            "title": "Audit Dimension",
+            "type": "string"
+          },
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "disparate_impact_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disparate Impact Ratio"
+          },
+          "graduation_year": {
+            "title": "Graduation Year",
+            "type": "integer"
+          },
+          "group_student_count": {
+            "title": "Group Student Count",
+            "type": "integer"
+          },
+          "group_value": {
+            "title": "Group Value",
+            "type": "string"
+          },
+          "is_suppressed": {
+            "title": "Is Suppressed",
+            "type": "boolean"
+          },
+          "metric_name": {
+            "title": "Metric Name",
+            "type": "string"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "parity_flag": {
+            "title": "Parity Flag",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "reference_group_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Group Value"
+          },
+          "reference_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Rate"
+          }
+        },
+        "required": [
+          "graduation_year",
+          "audit_dimension",
+          "metric_name",
+          "group_value",
+          "group_student_count",
+          "numerator",
+          "denominator",
+          "rate",
+          "reference_group_value",
+          "reference_rate",
+          "disparate_impact_ratio",
+          "parity_flag",
+          "is_suppressed"
+        ],
+        "title": "FairnessAuditRow",
+        "type": "object"
+      },
+      "FairnessResponse": {
+        "properties": {
+          "data_freshness": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness"
+          },
+          "dir_threshold": {
+            "default": 0.8,
+            "title": "Dir Threshold",
+            "type": "number"
+          },
+          "min_group_size": {
+            "default": 5,
+            "title": "Min Group Size",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/FairnessAuditRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_freshness",
+          "rows"
+        ],
+        "title": "FairnessResponse",
+        "type": "object"
+      },
       "Gender": {
         "enum": [
           "FEMALE",
@@ -1191,6 +1345,51 @@
         "title": "LlmScoreType",
         "type": "string"
       },
+      "MatchedSkillView": {
+        "properties": {
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "evidence_job_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Evidence Job Ids",
+            "type": "array"
+          },
+          "latest_evidence_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Evidence Date"
+          },
+          "max_confidence": {
+            "title": "Max Confidence",
+            "type": "number"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "evidence_count",
+          "max_confidence",
+          "latest_evidence_date",
+          "evidence_job_ids"
+        ],
+        "title": "MatchedSkillView",
+        "type": "object"
+      },
       "MeResponse": {
         "properties": {
           "email": {
@@ -1254,6 +1453,150 @@
         ],
         "title": "MimeType",
         "type": "string"
+      },
+      "NaacNirfMetricRow": {
+        "properties": {
+          "denominator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denominator"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "evidence_job_count": {
+            "title": "Evidence Job Count",
+            "type": "integer"
+          },
+          "metric_code": {
+            "title": "Metric Code",
+            "type": "string"
+          },
+          "metric_label": {
+            "title": "Metric Label",
+            "type": "string"
+          },
+          "metric_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metric Value"
+          },
+          "naac_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Naac Reference"
+          },
+          "nirf_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nirf Reference"
+          },
+          "numerator": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Numerator"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "department",
+          "metric_code",
+          "metric_label",
+          "naac_reference",
+          "nirf_reference",
+          "unit",
+          "numerator",
+          "denominator",
+          "metric_value",
+          "evidence_job_count"
+        ],
+        "title": "NaacNirfMetricRow",
+        "type": "object"
+      },
+      "NaacNirfResponse": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "aishe_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aishe Code"
+          },
+          "data_freshness": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/NaacNirfMetricRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "data_freshness",
+          "tenant_name",
+          "aishe_code",
+          "academic_year",
+          "rows"
+        ],
+        "title": "NaacNirfResponse",
+        "type": "object"
       },
       "PasswordChangeRequest": {
         "additionalProperties": false,
@@ -1458,6 +1801,118 @@
         "title": "Score",
         "type": "object"
       },
+      "ShortlistResponse": {
+        "properties": {
+          "data_freshness": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ShortlistStudentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "resolved_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Resolved Skills",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "uncurated_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncurated Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "data_freshness",
+          "resolved_skills",
+          "uncurated_skills",
+          "total",
+          "items"
+        ],
+        "title": "ShortlistResponse",
+        "type": "object"
+      },
+      "ShortlistStudentItem": {
+        "properties": {
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "graduation_year": {
+            "title": "Graduation Year",
+            "type": "integer"
+          },
+          "matched_skills": {
+            "items": {
+              "$ref": "#/components/schemas/MatchedSkillView"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "program": {
+            "title": "Program",
+            "type": "string"
+          },
+          "roll_number": {
+            "title": "Roll Number",
+            "type": "string"
+          },
+          "shortlist_eligible": {
+            "title": "Shortlist Eligible",
+            "type": "boolean"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "student_verified_credential_count": {
+            "title": "Student Verified Credential Count",
+            "type": "integer"
+          },
+          "student_verified_skill_count": {
+            "title": "Student Verified Skill Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "student_id",
+          "roll_number",
+          "full_name",
+          "department",
+          "program",
+          "graduation_year",
+          "matched_skills",
+          "student_verified_skill_count",
+          "student_verified_credential_count",
+          "shortlist_eligible"
+        ],
+        "title": "ShortlistStudentItem",
+        "type": "object"
+      },
       "SkillEvidence": {
         "additionalProperties": false,
         "properties": {
@@ -1497,6 +1952,98 @@
           "confidence"
         ],
         "title": "SkillEvidence",
+        "type": "object"
+      },
+      "SkillGapCell": {
+        "properties": {
+          "canonical_skill": {
+            "title": "Canonical Skill",
+            "type": "string"
+          },
+          "cohort_size": {
+            "title": "Cohort Size",
+            "type": "integer"
+          },
+          "coverage_ratio": {
+            "title": "Coverage Ratio",
+            "type": "number"
+          },
+          "demand_weight": {
+            "title": "Demand Weight",
+            "type": "number"
+          },
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "gap_band": {
+            "title": "Gap Band",
+            "type": "string"
+          },
+          "gap_score": {
+            "title": "Gap Score",
+            "type": "number"
+          },
+          "graduation_year": {
+            "title": "Graduation Year",
+            "type": "integer"
+          },
+          "skill_category": {
+            "title": "Skill Category",
+            "type": "string"
+          },
+          "students_with_skill": {
+            "title": "Students With Skill",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "department",
+          "graduation_year",
+          "canonical_skill",
+          "skill_category",
+          "cohort_size",
+          "students_with_skill",
+          "coverage_ratio",
+          "demand_weight",
+          "gap_score",
+          "gap_band"
+        ],
+        "title": "SkillGapCell",
+        "type": "object"
+      },
+      "SkillGapResponse": {
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGapCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "data_freshness": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Freshness"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data_freshness",
+          "total",
+          "cells"
+        ],
+        "title": "SkillGapResponse",
         "type": "object"
       },
       "SocialCategory": {
@@ -2682,6 +3229,490 @@
         "summary": "Admin Patch User",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/v1/analytics/fairness": {
+      "get": {
+        "operationId": "get_fairness_v1_analytics_fairness_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "graduation_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Graduation Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "audit_dimension",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "GENDER",
+                    "SOCIAL_CATEGORY",
+                    "DEPARTMENT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Audit Dimension"
+            }
+          },
+          {
+            "in": "query",
+            "name": "metric_name",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metric Name"
+            }
+          },
+          {
+            "in": "query",
+            "name": "flagged_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Flagged Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FairnessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fairness",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/v1/analytics/naac-nirf-summary": {
+      "get": {
+        "operationId": "get_naac_nirf_summary_v1_analytics_naac_nirf_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "academic_year",
+            "required": true,
+            "schema": {
+              "title": "Academic Year",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "default": "ALL",
+              "title": "Department",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NaacNirfResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Naac Nirf Summary",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/v1/analytics/shortlists": {
+      "get": {
+        "operationId": "get_shortlists_v1_analytics_shortlists_get",
+        "parameters": [
+          {
+            "description": "Comma-separated list of 1-10 skills",
+            "in": "query",
+            "name": "skills",
+            "required": true,
+            "schema": {
+              "description": "Comma-separated list of 1-10 skills",
+              "title": "Skills",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "match",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "any"
+              ],
+              "title": "Match",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
+            }
+          },
+          {
+            "in": "query",
+            "name": "graduation_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Graduation Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_evidence",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Min Evidence",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eligible_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Eligible Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Shortlists",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/v1/analytics/skill-gap": {
+      "get": {
+        "operationId": "get_skill_gap_v1_analytics_skill_gap_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "graduation_year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2100,
+                  "minimum": 2000,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Graduation Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Department"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skill_category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skill Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_demand_weight",
+            "required": false,
+            "schema": {
+              "default": 0.0,
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "title": "Min Demand Weight",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillGapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Skill Gap",
+        "tags": [
+          "analytics"
         ]
       }
     },

@@ -1,0 +1,177 @@
+canonical_skill,skill_category,is_technical
+python,PROGRAMMING_LANGUAGE,true
+java,PROGRAMMING_LANGUAGE,true
+javascript,PROGRAMMING_LANGUAGE,true
+typescript,PROGRAMMING_LANGUAGE,true
+c,PROGRAMMING_LANGUAGE,true
+c++,PROGRAMMING_LANGUAGE,true
+c#,PROGRAMMING_LANGUAGE,true
+go,PROGRAMMING_LANGUAGE,true
+rust,PROGRAMMING_LANGUAGE,true
+kotlin,PROGRAMMING_LANGUAGE,true
+swift,PROGRAMMING_LANGUAGE,true
+ruby,PROGRAMMING_LANGUAGE,true
+php,PROGRAMMING_LANGUAGE,true
+scala,PROGRAMMING_LANGUAGE,true
+r,PROGRAMMING_LANGUAGE,true
+matlab,PROGRAMMING_LANGUAGE,true
+sql,PROGRAMMING_LANGUAGE,true
+bash,PROGRAMMING_LANGUAGE,true
+powershell,PROGRAMMING_LANGUAGE,true
+dart,PROGRAMMING_LANGUAGE,true
+perl,PROGRAMMING_LANGUAGE,true
+haskell,PROGRAMMING_LANGUAGE,true
+elixir,PROGRAMMING_LANGUAGE,true
+lua,PROGRAMMING_LANGUAGE,true
+solidity,PROGRAMMING_LANGUAGE,true
+groovy,PROGRAMMING_LANGUAGE,true
+react,FRAMEWORK,true
+angular,FRAMEWORK,true
+vue.js,FRAMEWORK,true
+next.js,FRAMEWORK,true
+node.js,FRAMEWORK,true
+express.js,FRAMEWORK,true
+fastapi,FRAMEWORK,true
+django,FRAMEWORK,true
+flask,FRAMEWORK,true
+spring boot,FRAMEWORK,true
+spring,FRAMEWORK,true
+asp.net core,FRAMEWORK,true
+ruby on rails,FRAMEWORK,true
+laravel,FRAMEWORK,true
+flutter,FRAMEWORK,true
+react native,FRAMEWORK,true
+svelte,FRAMEWORK,true
+nestjs,FRAMEWORK,true
+graphql,FRAMEWORK,true
+tailwind css,FRAMEWORK,true
+bootstrap,FRAMEWORK,true
+hibernate,FRAMEWORK,true
+langchain,FRAMEWORK,true
+google cloud,CLOUD,true
+aws,CLOUD,true
+azure,CLOUD,true
+cloud run,CLOUD,true
+cloud sql,CLOUD,true
+bigquery,CLOUD,true
+cloud pub/sub,CLOUD,true
+cloud storage,CLOUD,true
+aws lambda,CLOUD,true
+amazon s3,CLOUD,true
+amazon ec2,CLOUD,true
+amazon rds,CLOUD,true
+azure functions,CLOUD,true
+vercel,CLOUD,true
+cloudflare,CLOUD,true
+firebase,CLOUD,true
+supabase,CLOUD,true
+heroku,CLOUD,true
+postgresql,DATA,true
+mysql,DATA,true
+mongodb,DATA,true
+redis,DATA,true
+elasticsearch,DATA,true
+apache spark,DATA,true
+apache kafka,DATA,true
+airflow,DATA,true
+dbt,DATA,true
+snowflake,DATA,true
+looker studio,DATA,true
+tableau,DATA,true
+power bi,DATA,true
+pandas,DATA,true
+numpy,DATA,true
+polars,DATA,true
+duckdb,DATA,true
+hadoop,DATA,true
+etl,DATA,true
+data modeling,DATA,true
+data warehousing,DATA,true
+oracle db,DATA,true
+machine learning,AI_ML,true
+deep learning,AI_ML,true
+natural language processing,AI_ML,true
+computer vision,AI_ML,true
+pytorch,AI_ML,true
+tensorflow,AI_ML,true
+scikit-learn,AI_ML,true
+keras,AI_ML,true
+hugging face,AI_ML,true
+generative ai,AI_ML,true
+llm,AI_ML,true
+rag,AI_ML,true
+opencv,AI_ML,true
+xgboost,AI_ML,true
+mlops,AI_ML,true
+reinforcement learning,AI_ML,true
+feature engineering,AI_ML,true
+prompt engineering,AI_ML,true
+docker,DEVOPS,true
+kubernetes,DEVOPS,true
+terraform,DEVOPS,true
+github actions,DEVOPS,true
+ci/cd,DEVOPS,true
+jenkins,DEVOPS,true
+ansible,DEVOPS,true
+linux,DEVOPS,true
+nginx,DEVOPS,true
+prometheus,DEVOPS,true
+grafana,DEVOPS,true
+helm,DEVOPS,true
+argocd,DEVOPS,true
+git,DEVOPS,true
+gitlab ci,DEVOPS,true
+oauth 2.0,SECURITY,true
+jwt,SECURITY,true
+owasp,SECURITY,true
+iam,SECURITY,true
+penetration testing,SECURITY,true
+network security,SECURITY,true
+cryptography,SECURITY,true
+tls/ssl,SECURITY,true
+cloud security,SECURITY,true
+burp suite,SECURITY,true
+siem,SECURITY,true
+zero trust,SECURITY,true
+vs code,TOOL,true
+postman,TOOL,true
+jira,TOOL,true
+figma,TOOL,true
+excel,TOOL,true
+pytest,TOOL,true
+ruff,TOOL,true
+mypy,TOOL,true
+playwright,TOOL,true
+selenium,TOOL,true
+cypress,TOOL,true
+swagger,TOOL,true
+jupyter,TOOL,true
+gradle,TOOL,true
+maven,TOOL,true
+webpack,TOOL,true
+rest api,DOMAIN,true
+microservices,DOMAIN,true
+system design,DOMAIN,true
+distributed systems,DOMAIN,true
+object-oriented programming,DOMAIN,true
+data structures,DOMAIN,true
+algorithms,DOMAIN,true
+operating systems,DOMAIN,true
+computer networks,DOMAIN,true
+database management,DOMAIN,true
+software testing,DOMAIN,true
+agile,DOMAIN,true
+scrum,DOMAIN,true
+embedded systems,DOMAIN,true
+iot,DOMAIN,true
+blockchain,DOMAIN,true
+communication,SOFT_SKILL,false
+leadership,SOFT_SKILL,false
+teamwork,SOFT_SKILL,false
+problem solving,SOFT_SKILL,false
+critical thinking,SOFT_SKILL,false
+time management,SOFT_SKILL,false
+presentation,SOFT_SKILL,false
+technical writing,SOFT_SKILL,false
+project management,SOFT_SKILL,false
+mentoring,SOFT_SKILL,false

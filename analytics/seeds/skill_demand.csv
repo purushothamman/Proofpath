@@ -1,0 +1,71 @@
+canonical_skill,demand_weight
+python,0.95
+sql,0.92
+java,0.88
+javascript,0.86
+typescript,0.82
+react,0.85
+node.js,0.8
+fastapi,0.78
+spring boot,0.79
+docker,0.84
+kubernetes,0.76
+aws,0.85
+google cloud,0.8
+azure,0.74
+postgresql,0.83
+mongodb,0.7
+redis,0.65
+git,0.9
+linux,0.82
+rest api,0.87
+microservices,0.75
+system design,0.79
+data structures,0.91
+algorithms,0.9
+machine learning,0.81
+deep learning,0.72
+generative ai,0.77
+llm,0.75
+pytorch,0.73
+tensorflow,0.68
+scikit-learn,0.71
+pandas,0.76
+numpy,0.72
+dbt,0.66
+bigquery,0.68
+apache spark,0.67
+apache kafka,0.64
+airflow,0.63
+terraform,0.71
+ci/cd,0.78
+github actions,0.72
+oauth 2.0,0.65
+jwt,0.66
+owasp,0.6
+pytest,0.68
+playwright,0.58
+postman,0.64
+figma,0.55
+power bi,0.67
+tableau,0.64
+excel,0.7
+next.js,0.73
+tailwind css,0.66
+flutter,0.62
+go,0.69
+c++,0.77
+c#,0.61
+django,0.67
+flask,0.63
+cloud run,0.59
+data modeling,0.69
+software testing,0.72
+agile,0.68
+communication,0.88
+problem solving,0.9
+teamwork,0.85
+leadership,0.72
+critical thinking,0.78
+technical writing,0.62
+time management,0.7

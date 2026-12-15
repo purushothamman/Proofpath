@@ -1,0 +1,27 @@
+proofpath:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID', 'proofpath-dev') }}"
+      dataset: "{{ env_var('DBT_DEV_SCHEMA', 'dbt_dev') }}"
+      location: asia-south1
+      threads: 4
+      timeout_seconds: 300
+    ci:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: "{{ env_var('DBT_CI_SCHEMA', 'dbt_ci') }}"
+      location: asia-south1
+      threads: 4
+      timeout_seconds: 300
+    prod:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('GCP_PROJECT_ID') }}"
+      dataset: marts
+      location: asia-south1
+      threads: 4
+      timeout_seconds: 300

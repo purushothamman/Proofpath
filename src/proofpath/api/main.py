@@ -11,17 +11,30 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
+from proofpath.adapters.bq_analytics import (
+    BigQueryAnalyticsQueryService,
+    StubAnalyticsQueryService,
+)
 from proofpath.adapters.gcs_storage import GcsBlobStorage
 from proofpath.adapters.local_storage import LocalBlobStorage
 from proofpath.adapters.memory_publisher import InMemoryPublisher
 from proofpath.adapters.pubsub_publisher import PubSubPublisher
 from proofpath.api.deps import AppContainer
 from proofpath.api.errors import register_error_handlers
-from proofpath.api.routers import admin, auth, credentials, dev_blobs, jobs, submissions
+from proofpath.api.routers import (
+    admin,
+    analytics,
+    auth,
+    credentials,
+    dev_blobs,
+    jobs,
+    submissions,
+)
 from proofpath.config import Settings, get_settings
 from proofpath.contracts.api import HealthResponse, ReadyResponse
 from proofpath.db.engine import build_engine, build_session_factory, verify_runtime_db_role
 from proofpath.observability.logging import configure_logging
+from proofpath.ports.analytics import AnalyticsQueryService
 from proofpath.ports.messaging import EventPublisher
 from proofpath.ports.storage import BlobStorage
 from proofpath.services.auth import JwtKeySet
@@ -48,11 +61,22 @@ def _build_publisher(settings: Settings) -> EventPublisher:
     return PubSubPublisher()
 
 
+def _build_analytics_query(settings: Settings) -> AnalyticsQueryService:
+    if settings.analytics_backend == "bigquery":
+        return BigQueryAnalyticsQueryService(
+            project_id=settings.gcp_project_id,
+            marts_dataset=settings.bq_marts_dataset,
+            max_bytes_billed=settings.bq_max_bytes_billed,
+        )
+    return StubAnalyticsQueryService()
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     storage: BlobStorage | None = None,
     publisher: EventPublisher | None = None,
+    analytics_query: AnalyticsQueryService | None = None,
     verify_db_role_on_startup: bool = True,
 ) -> FastAPI:
     cfg = settings or get_settings()
@@ -62,6 +86,7 @@ def create_app(
     session_factory = build_session_factory(engine)
     resolved_storage = storage or _build_storage(cfg)
     resolved_publisher = publisher or _build_publisher(cfg)
+    resolved_analytics_query = analytics_query or _build_analytics_query(cfg)
     keyset = JwtKeySet(
         cfg.jwt_signing_keys_json.get_secret_value(),
         issuer=cfg.jwt_issuer,
@@ -76,6 +101,7 @@ def create_app(
         storage=resolved_storage,
         publisher=resolved_publisher,
         keyset=keyset,
+        analytics_query=resolved_analytics_query,
     )
 
     @asynccontextmanager
@@ -117,6 +143,7 @@ def create_app(
     app.include_router(submissions.router)
     app.include_router(jobs.router)
     app.include_router(credentials.router)
+    app.include_router(analytics.router)
     app.include_router(admin.router)
     if cfg.environment == "local":
         app.include_router(dev_blobs.router)

@@ -6,8 +6,11 @@ import json
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
-from sqlalchemy.orm import Session
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from proofpath.db.context import Principal, tenant_session
+from proofpath.db.models import Tenant
 
 _INSERT_AUDIT_SQL = text(
     """
@@ -72,3 +75,35 @@ def write_audit_log(
             "details": json.dumps(details or {}),
         },
     )
+
+
+def record_analytics_audit(
+    session_factory: sessionmaker[Session],
+    principal: Principal,
+    *,
+    action: str,
+    endpoint: str,
+    filters: dict[str, Any],
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str | None,
+) -> str:
+    """Write ANALYTICS_QUERIED or NAAC_NIRF_EXPORTED under tenant RLS and return tenant slug."""
+    with tenant_session(session_factory, principal) as session:
+        slug = session.execute(
+            select(Tenant.slug).where(Tenant.tenant_id == principal.tenant_id)
+        ).scalar_one()
+        write_audit_log(
+            session,
+            tenant_id=principal.tenant_id,
+            actor_user_id=principal.user_id,
+            actor_role=principal.role.value,
+            action=action,
+            resource_type="analytics",
+            resource_id=endpoint,
+            request_id=request_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details={"endpoint": endpoint, "filters": filters},
+        )
+        return slug

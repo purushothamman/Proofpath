@@ -341,3 +341,100 @@ class BulkReplayItemResult(BaseModel):
 
 class BulkReplayResponse(BaseModel):
     results: list[BulkReplayItemResult]
+
+
+class MatchedSkillView(BaseModel):
+    skill: str
+    evidence_count: int
+    max_confidence: float
+    latest_evidence_date: date | None
+    evidence_job_ids: list[UUID]
+
+
+class ShortlistStudentItem(BaseModel):
+    student_id: UUID
+    roll_number: str
+    full_name: str
+    department: str
+    program: str
+    graduation_year: int
+    matched_skills: list[MatchedSkillView]
+    student_verified_skill_count: int
+    student_verified_credential_count: int
+    shortlist_eligible: bool
+
+
+class ShortlistResponse(BaseModel):
+    data_freshness: datetime | None
+    resolved_skills: list[str]
+    uncurated_skills: list[str]
+    total: int
+    items: list[ShortlistStudentItem]
+
+
+class SkillGapCell(BaseModel):
+    department: str
+    graduation_year: int
+    canonical_skill: str
+    skill_category: str
+    cohort_size: int
+    students_with_skill: int
+    coverage_ratio: float
+    demand_weight: float
+    gap_score: float
+    gap_band: str
+
+
+class SkillGapResponse(BaseModel):
+    data_freshness: datetime | None
+    total: int
+    cells: list[SkillGapCell]
+
+
+class FairnessAuditRow(BaseModel):
+    graduation_year: int
+    audit_dimension: str
+    metric_name: str
+    group_value: str
+    group_student_count: int
+    numerator: int | None
+    denominator: int | None
+    rate: float | None
+    reference_group_value: str | None
+    reference_rate: float | None
+    disparate_impact_ratio: float | None
+    parity_flag: str
+    is_suppressed: bool
+
+
+class FairnessResponse(BaseModel):
+    data_freshness: datetime | None
+    min_group_size: int = 5
+    dir_threshold: float = 0.8
+    rows: list[FairnessAuditRow]
+
+
+class NaacNirfMetricRow(BaseModel):
+    department: str
+    metric_code: str
+    metric_label: str
+    naac_reference: str | None
+    nirf_reference: str | None
+    unit: str
+    numerator: int | None
+    denominator: int | None
+    metric_value: float | None
+    evidence_job_count: int
+
+
+class NaacNirfResponse(BaseModel):
+    data_freshness: datetime | None
+    tenant_name: str
+    aishe_code: str | None
+    academic_year: str
+    rows: list[NaacNirfMetricRow]
+
+
+class StudentProfilesExportResponse(BaseModel):
+    tenants: int
+    students: int

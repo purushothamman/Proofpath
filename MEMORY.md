@@ -114,3 +114,20 @@ Push-Location frontend; npm run typecheck; npm run build; npm test; Pop-Location
 # 6. Tear down stack and volumes when finished
 docker compose down -v
 ```
+
+---
+
+## 5. Phase 5 (GCP Terraform, Keyless WIF CI/CD, Observability & Production Hardening)
+- **Status:** Complete & verified locally (static checks + 47 Python tests + 4 frontend tests; `terraform` CLI is not installed locally so `terraform fmt -check` runs in GitHub Actions CI).
+- **Observability (`src/proofpath/observability/logging.py`):**
+  - Single-line JSON structured logging to `stdout` with Cloud Logging `severity`, `logging.googleapis.com/trace` (parsed from `X-Cloud-Trace-Context`), `request_id`, `tenant_id`, and `job_id` via `contextvars`, wired into `proofpath.api.main` and `proofpath.worker.main`.
+  - Recursive PII & secret scrubbing (drops `authorization`, `password`, `password_hash`, `jwt`, `access_token`, `email`, `holder_name`, `evidence_snippet`, `gender`, `social_category`, `document_text`, `raw_text`, `extracted_text`, `text`, `groq_api_key`, `gemini_api_key`, `jwt_signing_keys_json`; redacts `Bearer`, JWT `eyJ...`, `$argon2id$`, `gsk_...`, `AIza...`).
+- **Cloud Run UI (`Dockerfile.ui`, `frontend/nginx.conf.template`):**
+  - Updated `Dockerfile.ui` to use `nginx:alpine` `/etc/nginx/templates/default.conf.template` with `NGINX_ENVSUBST_FILTER=^(PORT|API_BASE_URL)$`, defaulting to `PORT=80` and `API_BASE_URL=http://api:8000` for Docker Compose while supporting `PORT=8080` and HTTPS Cloud Run `proofpath-api` URLs.
+- **Terraform (`infra/terraform/`):**
+  - `bootstrap/`: enables core APIs, creates versioned tfstate GCS bucket, and configures GitHub Actions Workload Identity Pool & OIDC provider.
+  - `modules/`: `project_services` (13 APIs + 3 service identities), `iam` (8 least-privilege SAs + 3 Artifact Registry repos with cleanup policies; zero default Compute SA), `storage` (`${project_id}-proofpath-raw` with uniform access, 7d soft delete, 90d/365d/1825d lifecycle), `pubsub` (`proof-submissions`, `proof-submissions-dlq`, push/reconciler/archive subscriptions, `ttl=""`, 3 service-agent IAM bindings), `sql` (PostgreSQL 16 `ENCRYPTED_ONLY`, `max_connections=25`, `proofpath_owner` only), `secrets` (4 Secret Manager containers; zero secret payloads in state), `bigquery` (5 datasets + 3 raw partitioned/clustered tables), `cloud_run` (`proofpath-api`, IAM-only `proofpath-worker`, `proofpath-ui`, `proofpath-migrate`, `proofpath-dbt`), `scheduler` (4 jobs), `observability` (4 log-based metrics + `ALT-01`..`ALT-08` alerts).
+  - `envs/{dev,prod}/`: GCS backend configs and `.tfvars.example` templates.
+- **CI/CD, Scripts & Runbook:**
+  - `.github/workflows/ci.yml` (Python + Postgres 16, React frontend, dbt parse, Terraform fmt check) and `.github/workflows/deploy.yml` (keyless WIF auth, immutable `@sha256:` image builds for `app`/`ui`/`dbt`, `proofpath-migrate`, ordered `worker -> api -> ui` deploy, `proofpath-dbt`, `scripts/smoke_test.py`).
+  - `scripts/init_secrets.sh`, `scripts/smoke_test.py`, `scripts/load_test.py` (100-concurrent burst harness), `docs/RUNBOOK.md`, and `Makefile` (`gcp-pause`, `gcp-resume`, `deploy-smoke`).

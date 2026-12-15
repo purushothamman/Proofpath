@@ -138,12 +138,6 @@ describe("ProofPath React UI", () => {
           202,
         );
       }
-      if (url === "/v1/submissions" && return401) {
-        return jsonResponse(
-          { error: { code: "AUTH_TOKEN_INVALID", message: "Expired", request_id: "r1", details: {} } },
-          401,
-        );
-      }
       if (url.startsWith("/v1/jobs")) {
         jobCalls += 1;
         const status = jobCalls <= 2 ? "QUEUED" : "COMPLETED";

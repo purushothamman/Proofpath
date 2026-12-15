@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: proofpath
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      pubsub:
+        image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+        ports: ["8085:8085"]
+        options: >-
+          --entrypoint gcloud
+        # Note: tests use InMemoryPublisher or PUBSUB_EMULATOR_HOST if started
+    env:
+      DATABASE_URL: postgresql+psycopg://proofpath_app:dev_app_password_change_me@localhost:5432/proofpath
+      OWNER_DATABASE_URL: postgresql+psycopg://postgres:postgres_ci_password@localhost:5432/proofpath
+      ENVIRONMENT: ci
+      MESSAGING_BACKEND: memory
+      STORAGE_BACKEND: local
+      EXTRACTOR_BACKEND: fake
+      ANALYTICS_BACKEND: jsonl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras
+      - name: Bootstrap DB & migrate
+        run: |
+          uv run python -m proofpath.cli db-bootstrap
+          uv run alembic upgrade head
+      - name: Ruff check & format
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy strict check
+        run: uv run mypy src/proofpath
+      - name: Import-linter contracts
+        run: uv run lint-imports
+      - name: Schema snapshot check
+        run: uv run python -m proofpath.cli export-schemas --check
+      - name: Pytest
+        run: uv run pytest -v
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+  dbt:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: analytics
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dbt-bigquery
+        run: pip install "dbt-bigquery>=1.8,<2.0"
+      - name: Parse dbt project
+        env:
+          GCP_PROJECT_ID: proofpath-ci
+          GCP_REGION: asia-south1
+        run: |
+          dbt deps --profiles-dir profiles
+          dbt parse --profiles-dir profiles --target ci
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Terraform fmt check
+        run: terraform fmt -check -recursive infra/terraform

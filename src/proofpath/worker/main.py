@@ -25,7 +25,12 @@ from proofpath.config import Settings, get_settings
 from proofpath.contracts.api import HealthResponse, ReadyResponse
 from proofpath.contracts.events import PubSubPushEnvelope
 from proofpath.db.engine import build_engine, build_session_factory, verify_runtime_db_role
-from proofpath.observability.logging import configure_logging
+from proofpath.observability.logging import (
+    bind_log_context,
+    configure_logging,
+    extract_cloud_trace,
+    reset_log_context,
+)
 from proofpath.ports.analytics import AnalyticsSink
 from proofpath.ports.extractor import CredentialExtractor
 from proofpath.ports.messaging import EventPublisher
@@ -128,6 +133,20 @@ def create_worker_app(
         version="1.0.0",
         lifespan=lifespan,
     )
+
+    @app.middleware("http")
+    async def trace_context_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
+        trace = extract_cloud_trace(
+            request.headers.get("x-cloud-trace-context"),
+            cfg.gcp_project_id,
+        )
+        req_id = request.headers.get("x-request-id")
+        tokens = bind_log_context(trace_id=trace, request_id=req_id)
+        try:
+            response: Response = await call_next(request)
+            return response
+        finally:
+            reset_log_context(tokens)
 
     @app.exception_handler(Exception)
     async def _catch_all(_request: Request, exc: Exception) -> JSONResponse:

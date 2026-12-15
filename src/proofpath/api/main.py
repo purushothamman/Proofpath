@@ -33,7 +33,12 @@ from proofpath.api.routers import (
 from proofpath.config import Settings, get_settings
 from proofpath.contracts.api import HealthResponse, ReadyResponse
 from proofpath.db.engine import build_engine, build_session_factory, verify_runtime_db_role
-from proofpath.observability.logging import configure_logging
+from proofpath.observability.logging import (
+    bind_log_context,
+    configure_logging,
+    extract_cloud_trace,
+    reset_log_context,
+)
 from proofpath.ports.analytics import AnalyticsQueryService
 from proofpath.ports.messaging import EventPublisher
 from proofpath.ports.storage import BlobStorage
@@ -132,7 +137,15 @@ def create_app(
         else:
             req_id = f"req_{secrets.token_hex(13).upper()}"
         request.state.request_id = req_id
-        response: Response = await call_next(request)
+        trace = extract_cloud_trace(
+            request.headers.get("x-cloud-trace-context"),
+            cfg.gcp_project_id,
+        )
+        tokens = bind_log_context(request_id=req_id, trace_id=trace)
+        try:
+            response: Response = await call_next(request)
+        finally:
+            reset_log_context(tokens)
         response.headers["X-Request-ID"] = req_id
         if request.url.path.startswith("/v1"):
             response.headers["Cache-Control"] = "no-store"

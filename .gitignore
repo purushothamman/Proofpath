@@ -13,3 +13,7 @@ var/
 .DS_Store
 frontend/node_modules/
 frontend/dist/
+
+# Terraform variable files
+*.tfvars
+*.tfvars.json

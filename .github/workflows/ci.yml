@@ -12,24 +12,18 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: postgres
+          POSTGRES_USER: proofpath_owner
           POSTGRES_PASSWORD: postgres_ci_password
           POSTGRES_DB: proofpath
         ports: ["5432:5432"]
         options: >-
-          --health-cmd pg_isready
+          --health-cmd "pg_isready -U proofpath_owner -d proofpath"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 5
-      pubsub:
-        image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
-        ports: ["8085:8085"]
-        options: >-
-          --entrypoint gcloud
-        # Note: tests use InMemoryPublisher or PUBSUB_EMULATOR_HOST if started
     env:
       DATABASE_URL: postgresql+psycopg://proofpath_app:dev_app_password_change_me@localhost:5432/proofpath
-      OWNER_DATABASE_URL: postgresql+psycopg://postgres:postgres_ci_password@localhost:5432/proofpath
+      OWNER_DATABASE_URL: postgresql+psycopg://proofpath_owner:postgres_ci_password@localhost:5432/proofpath
       ENVIRONMENT: ci
       MESSAGING_BACKEND: memory
       STORAGE_BACKEND: local
@@ -38,6 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
       - name: Install dependencies
         run: uv sync --frozen --all-extras
       - name: Bootstrap DB & migrate

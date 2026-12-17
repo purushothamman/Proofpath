@@ -1,4 +1,4 @@
-﻿"""Google Cloud Pub/Sub EventPublisher adapter (supports PUBSUB_EMULATOR_HOST)."""
+"""Google Cloud Pub/Sub EventPublisher adapter (supports PUBSUB_EMULATOR_HOST)."""
 
 from __future__ import annotations
 

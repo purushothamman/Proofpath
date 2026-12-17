@@ -1,4 +1,4 @@
-﻿"""Local Pub/Sub emulator pull -> HTTP push bridge with backoff & 10-attempt DLQ (Â§1.10)."""
+"""Local Pub/Sub emulator pull -> HTTP push bridge with backoff & 10-attempt DLQ (§1.10)."""
 
 from __future__ import annotations
 

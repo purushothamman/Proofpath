@@ -1,4 +1,4 @@
-﻿"""Google Cloud Storage BlobStorage adapter (ARCHITECTURE.md Â§6.3)."""
+"""Google Cloud Storage BlobStorage adapter (ARCHITECTURE.md §6.3)."""
 
 from __future__ import annotations
 

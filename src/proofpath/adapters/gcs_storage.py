@@ -1,4 +1,4 @@
-"""Google Cloud Storage BlobStorage adapter (ARCHITECTURE.md §6.3)."""
+﻿"""Google Cloud Storage BlobStorage adapter (ARCHITECTURE.md Â§6.3)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ class GcsBlobStorage:
         *,
         signing_service_account_email: str | None = None,
     ) -> None:
-        from google.cloud import storage
+        import google.cloud.storage as storage
 
         self._client = storage.Client()
         self._bucket_name = bucket_name

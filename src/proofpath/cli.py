@@ -1,4 +1,4 @@
-"""ProofPath administrative & developer CLI (ARCHITECTURE.md §2.2, §2.10, §3.8, §4.1)."""
+﻿"""ProofPath administrative & developer CLI (ARCHITECTURE.md Â§2.2, Â§2.10, Â§3.8, Â§4.1)."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _owner_database_url() -> str:
 
 
 def cmd_db_bootstrap(_args: argparse.Namespace) -> int:
-    """Create non-superuser runtime roles proofpath_app & proofpath_worker idempotently (§2.2)."""
+    """Create non-superuser runtime roles proofpath_app & proofpath_worker idempotently (Â§2.2)."""
     owner_url = _owner_database_url()
     app_pw = os.environ.get("DB_APP_PASSWORD") or get_settings().db_app_password
     worker_pw = os.environ.get("DB_WORKER_PASSWORD") or get_settings().db_worker_password
@@ -90,7 +90,7 @@ def cmd_db_bootstrap(_args: argparse.Namespace) -> int:
 
 
 def cmd_create_tenant(args: argparse.Namespace) -> int:
-    """Provision a new tenant and its initial admin user as proofpath_owner (§2.10)."""
+    """Provision a new tenant and its initial admin user as proofpath_owner (Â§2.10)."""
     owner_url = _owner_database_url()
     password = args.admin_password or secrets.token_urlsafe(15)
     pw_hash = hash_password(password)
@@ -260,9 +260,9 @@ def cmd_seed_demo(_args: argparse.Namespace) -> int:
 
 
 def cmd_pubsub_init(_args: argparse.Namespace) -> int:
-    """Create Pub/Sub topics and subscriptions in local emulator (idempotent, §1.10)."""
+    """Create Pub/Sub topics and subscriptions in local emulator (idempotent, Â§1.10)."""
+    import google.cloud.pubsub_v1 as pubsub_v1
     from google.api_core.exceptions import AlreadyExists
-    from google.cloud import pubsub_v1
 
     settings = get_settings()
     publisher = pubsub_v1.PublisherClient()
@@ -298,7 +298,7 @@ def _render_json(obj: object) -> str:
 
 
 def cmd_export_schemas(args: argparse.Namespace) -> int:
-    """Export Pydantic JSON Schemas and OpenAPI snapshot; supports --check for CI (§3.8, §4.1)."""
+    """Export Pydantic JSON Schemas and OpenAPI snapshot; supports --check for CI (Â§3.8, Â§4.1)."""
     from proofpath.adapters.memory_publisher import InMemoryPublisher
     from proofpath.api.main import create_app
     from proofpath.config import Settings
@@ -345,8 +345,8 @@ def cmd_export_schemas(args: argparse.Namespace) -> int:
 
 
 def cmd_bq_load_local(args: argparse.Namespace) -> int:
-    """Load ./var/analytics/*.jsonl into a personal dev BigQuery dataset (§1.10)."""
-    from google.cloud import bigquery
+    """Load ./var/analytics/*.jsonl into a personal dev BigQuery dataset (Â§1.10)."""
+    import google.cloud.bigquery as bigquery
 
     settings = get_settings()
     analytics_dir = Path(args.input_dir or settings.local_analytics_dir).resolve()

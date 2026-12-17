@@ -1,4 +1,4 @@
-"""Local Pub/Sub emulator pull -> HTTP push bridge with backoff & 10-attempt DLQ (§1.10)."""
+﻿"""Local Pub/Sub emulator pull -> HTTP push bridge with backoff & 10-attempt DLQ (Â§1.10)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
+import google.cloud.pubsub_v1 as pubsub_v1
 import httpx
 from google.api_core.exceptions import DeadlineExceeded
-from google.cloud import pubsub_v1
 
 from proofpath.config import Settings, get_settings
 from proofpath.observability.logging import configure_logging

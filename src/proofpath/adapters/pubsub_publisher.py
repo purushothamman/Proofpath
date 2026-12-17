@@ -1,4 +1,4 @@
-"""Google Cloud Pub/Sub EventPublisher adapter (supports PUBSUB_EMULATOR_HOST)."""
+﻿"""Google Cloud Pub/Sub EventPublisher adapter (supports PUBSUB_EMULATOR_HOST)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class PubSubPublisher:
 
     def _get_client(self) -> Any:
         if self._client is None:
-            from google.cloud import pubsub_v1
+            import google.cloud.pubsub_v1 as pubsub_v1
 
             self._client = pubsub_v1.PublisherClient()
         return self._client

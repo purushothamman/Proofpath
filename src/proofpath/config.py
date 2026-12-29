@@ -5,6 +5,23 @@ from typing import Literal, Self
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+
+
+def normalize_postgres_url(url: str) -> str:
+    """Normalize postgres:// or postgresql:// URLs to postgresql+psycopg://."""
+    stripped = url.strip()
+    if stripped.startswith("postgres://"):
+        return "postgresql+psycopg://" + stripped[len("postgres://") :]
+    if stripped.startswith("postgresql://"):
+        return "postgresql+psycopg://" + stripped[len("postgresql://") :]
+    return stripped
+
+
+def derive_role_database_url(owner_url: str, *, username: str, password: str) -> str:
+    """Derive a role-scoped URL from OWNER_DATABASE_URL, preserving host, db, and query params."""
+    parsed = make_url(normalize_postgres_url(owner_url))
+    return parsed.set(username=username, password=password).render_as_string(hide_password=False)
 
 
 class Settings(BaseSettings):
@@ -24,9 +41,14 @@ class Settings(BaseSettings):
         "postgresql+psycopg://proofpath_app:dev_app_password_change_me@localhost:5432/proofpath"
     )
     owner_database_url: str | None = None
+    worker_database_url: str | None = None
     db_pool_size: int = Field(default=3, ge=1, le=20)
+    db_name: str = "proofpath"
     db_app_password: str | None = None
     db_worker_password: str | None = None
+    cors_allowed_origins: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+    )
 
     # Storage
     storage_backend: Literal["local", "gcs"] = "local"
@@ -78,6 +100,39 @@ class Settings(BaseSettings):
 
     # Local push bridge
     worker_base_url: str = "http://worker:8001"
+
+    @model_validator(mode="after")
+    def _normalize_and_derive_database_urls(self) -> Self:
+        has_explicit_database_url = "database_url" in self.model_fields_set
+        has_explicit_worker_url = "worker_database_url" in self.model_fields_set
+
+        if self.owner_database_url:
+            self.owner_database_url = normalize_postgres_url(self.owner_database_url)
+        self.database_url = normalize_postgres_url(self.database_url)
+        if self.worker_database_url:
+            self.worker_database_url = normalize_postgres_url(self.worker_database_url)
+
+        if self.owner_database_url:
+            if not has_explicit_database_url:
+                if self.proofpath_service == "worker" and self.db_worker_password:
+                    self.database_url = derive_role_database_url(
+                        self.owner_database_url,
+                        username="proofpath_worker",
+                        password=self.db_worker_password,
+                    )
+                elif self.db_app_password:
+                    self.database_url = derive_role_database_url(
+                        self.owner_database_url,
+                        username="proofpath_app",
+                        password=self.db_app_password,
+                    )
+            if not has_explicit_worker_url and self.db_worker_password:
+                self.worker_database_url = derive_role_database_url(
+                    self.owner_database_url,
+                    username="proofpath_worker",
+                    password=self.db_worker_password,
+                )
+        return self
 
     @model_validator(mode="after")
     def _validate_extractor_keys(self) -> Self:

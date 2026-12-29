@@ -12,7 +12,7 @@ from pathlib import Path
 from psycopg import sql
 from sqlalchemy import create_engine, text
 
-from proofpath.config import get_settings
+from proofpath.config import get_settings, normalize_postgres_url
 from proofpath.contracts.events import DeadLetterEvent, SubmissionEvent
 from proofpath.contracts.extraction import ExtractedCredential
 from proofpath.contracts.policy import TenantPolicy
@@ -23,7 +23,7 @@ def _owner_database_url() -> str:
     url = os.environ.get("OWNER_DATABASE_URL") or get_settings().owner_database_url
     if not url:
         url = os.environ.get("DATABASE_URL") or get_settings().database_url
-    return url
+    return normalize_postgres_url(url)
 
 
 def cmd_db_bootstrap(_args: argparse.Namespace) -> int:
@@ -43,15 +43,22 @@ def cmd_db_bootstrap(_args: argparse.Namespace) -> int:
                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'proofpath_app') THEN
                         CREATE ROLE proofpath_app
                           LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION;
+                      ELSE
+                        ALTER ROLE proofpath_app
+                          LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION;
                       END IF;
                       IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'proofpath_worker') THEN
                         CREATE ROLE proofpath_worker
+                          LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION;
+                      ELSE
+                        ALTER ROLE proofpath_worker
                           LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOREPLICATION;
                       END IF;
                     END $$;
                     """
                 )
             )
+            db_name = conn.execute(text("SELECT current_database()")).scalar_one()
             raw_conn = conn.connection.dbapi_connection
             if raw_conn is not None:
                 cur = raw_conn.cursor()
@@ -68,18 +75,29 @@ def cmd_db_bootstrap(_args: argparse.Namespace) -> int:
                                 sql.Literal(worker_pw)
                             )
                         )
+                    cur.execute(
+                        sql.SQL(
+                            "GRANT CONNECT ON DATABASE {} TO proofpath_app, proofpath_worker"
+                        ).format(sql.Identifier(db_name))
+                    )
                 finally:
                     cur.close()
             conn.execute(
                 text(
                     """
+                    GRANT USAGE ON SCHEMA public TO proofpath_app, proofpath_worker;
                     ALTER ROLE proofpath_app    SET search_path = app, pg_catalog;
                     ALTER ROLE proofpath_worker SET search_path = app, pg_catalog;
                     ALTER ROLE proofpath_app    SET statement_timeout = '15s';
                     ALTER ROLE proofpath_worker SET statement_timeout = '30s';
                     ALTER ROLE proofpath_app    SET idle_in_transaction_session_timeout = '30s';
                     ALTER ROLE proofpath_worker SET idle_in_transaction_session_timeout = '30s';
-                    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+                    DO $$
+                    BEGIN
+                      REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+                    EXCEPTION WHEN insufficient_privilege THEN
+                      NULL;
+                    END $$;
                     """
                 )
             )

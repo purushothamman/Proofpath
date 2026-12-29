@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -19,9 +20,10 @@ class PublishedMessage:
 
 
 class InMemoryPublisher:
-    def __init__(self) -> None:
+    def __init__(self, *, on_publish: Callable[[PublishedMessage], None] | None = None) -> None:
         self.messages: list[PublishedMessage] = []
         self.fail_next: bool = False
+        self._on_publish = on_publish
 
     def publish(
         self,
@@ -34,12 +36,13 @@ class InMemoryPublisher:
             self.fail_next = False
             raise PublishError("Simulated publish failure")
         msg_id = str(uuid4())
-        self.messages.append(
-            PublishedMessage(
-                topic=topic,
-                payload_json=payload.model_dump_json(),
-                attributes=dict(attributes),
-                message_id=msg_id,
-            )
+        msg = PublishedMessage(
+            topic=topic,
+            payload_json=payload.model_dump_json(),
+            attributes=dict(attributes),
+            message_id=msg_id,
         )
+        self.messages.append(msg)
+        if self._on_publish is not None:
+            self._on_publish(msg)
         return msg_id

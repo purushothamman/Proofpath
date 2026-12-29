@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -16,6 +17,7 @@ from proofpath.adapters.bq_analytics import (
     StubAnalyticsQueryService,
 )
 from proofpath.adapters.gcs_storage import GcsBlobStorage
+from proofpath.adapters.local_dispatch import InProcessWorkerDispatcher
 from proofpath.adapters.local_storage import LocalBlobStorage
 from proofpath.adapters.memory_publisher import InMemoryPublisher
 from proofpath.adapters.pubsub_publisher import PubSubPublisher
@@ -90,7 +92,14 @@ def create_app(
     engine = build_engine(cfg.database_url, service="api", pool_size=cfg.db_pool_size)
     session_factory = build_session_factory(engine)
     resolved_storage = storage or _build_storage(cfg)
-    resolved_publisher = publisher or _build_publisher(cfg)
+    local_dispatcher: InProcessWorkerDispatcher | None = None
+    if publisher is not None:
+        resolved_publisher = publisher
+    elif cfg.messaging_backend == "memory" and cfg.worker_database_url:
+        local_dispatcher = InProcessWorkerDispatcher(settings=cfg, storage=resolved_storage)
+        resolved_publisher = InMemoryPublisher(on_publish=local_dispatcher.dispatch)
+    else:
+        resolved_publisher = _build_publisher(cfg)
     resolved_analytics_query = analytics_query or _build_analytics_query(cfg)
     keyset = JwtKeySet(
         cfg.jwt_signing_keys_json.get_secret_value(),
@@ -116,6 +125,8 @@ def create_app(
         try:
             yield
         finally:
+            if local_dispatcher is not None:
+                local_dispatcher.close()
             engine.dispose()
 
     app = FastAPI(
@@ -128,6 +139,25 @@ def create_app(
     )
     app.state.container = container
     register_error_handlers(app)
+
+    cors_origins = [
+        origin.strip() for origin in cfg.cors_allowed_origins.split(",") if origin.strip()
+    ]
+    if cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=cors_origins,
+            allow_credentials=False,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
+            expose_headers=[
+                "X-Request-ID",
+                "Location",
+                "Idempotent-Replayed",
+                "Retry-After",
+                "Content-Disposition",
+            ],
+        )
 
     @app.middleware("http")
     async def request_id_and_cache_middleware(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]

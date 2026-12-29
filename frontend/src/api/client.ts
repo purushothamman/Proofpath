@@ -138,6 +138,10 @@ export interface ApiClient {
   }): Promise<AuditLogListResponse>;
 }
 
+const API_BASE = (
+  (import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL ?? ""
+).replace(/\/+$/, "");
+
 export function createApiClient(
   getToken: () => string | null,
   onUnauthorized: () => void,
@@ -152,7 +156,7 @@ export function createApiClient(
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
-    const resp = await fetch(path, { ...init, headers });
+    const resp = await fetch(`${API_BASE}${path}`, { ...init, headers });
     if (resp.status === 401 && !path.startsWith("/v1/auth/token")) {
       onUnauthorized();
     }

@@ -1,10 +1,9 @@
-"""Unit tests for Phase 5 structured logging, PII scrubbing, scripts, and Terraform layout."""
+"""Unit tests for Phase 5 structured logging, PII scrubbing, and operational scripts."""
 
 from __future__ import annotations
 
 import json
 import logging
-from pathlib import Path
 
 from scripts.load_test import build_burst_corpus, compute_percentile
 from scripts.smoke_test import build_url
@@ -16,8 +15,6 @@ from proofpath.observability.logging import (
     reset_log_context,
     scrub_text,
 )
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def test_extract_cloud_trace_formats_project_trace() -> None:
@@ -122,28 +119,3 @@ def test_burst_corpus_and_helpers() -> None:
     assert (
         build_url("https://api.example.com/", "/v1/jobs/1") == "https://api.example.com/v1/jobs/1"
     )
-
-
-def test_terraform_modules_and_envs_exist_without_secret_versions() -> None:
-    tf_root = REPO_ROOT / "infra" / "terraform"
-    assert (tf_root / "bootstrap" / "main.tf").is_file()
-    expected_modules = (
-        "project_services",
-        "iam",
-        "storage",
-        "pubsub",
-        "sql",
-        "secrets",
-        "bigquery",
-        "cloud_run",
-        "scheduler",
-        "observability",
-    )
-    for mod in expected_modules:
-        assert (tf_root / "modules" / mod / "main.tf").is_file()
-    for env in ("dev", "prod"):
-        assert (tf_root / "envs" / env / "main.tf").is_file()
-        assert (tf_root / "envs" / env / f"{env}.tfvars.example").is_file()
-
-    secrets_tf = (tf_root / "modules" / "secrets" / "main.tf").read_text(encoding="utf-8")
-    assert "google_secret_manager_secret_version" not in secrets_tf

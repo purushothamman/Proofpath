@@ -17,10 +17,15 @@ target_metadata = None
 
 
 def _get_url() -> str:
+    from proofpath.config import get_settings, normalize_postgres_url
+
     url = os.environ.get("OWNER_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
+        settings = get_settings()
+        url = settings.owner_database_url or settings.database_url
+    if not url:
         raise RuntimeError("Set OWNER_DATABASE_URL or DATABASE_URL before running Alembic")
-    return url
+    return normalize_postgres_url(url)
 
 
 def run_migrations_offline() -> None:

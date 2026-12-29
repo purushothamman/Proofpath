@@ -21,7 +21,7 @@ _DDL_SCHEMA_AND_TABLES = """
 -- =========================================================================
 -- 0. Schema
 -- =========================================================================
-CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION proofpath_owner;
+CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION CURRENT_USER;
 REVOKE ALL ON SCHEMA app FROM PUBLIC;
 GRANT USAGE ON SCHEMA app TO proofpath_app, proofpath_worker;
 

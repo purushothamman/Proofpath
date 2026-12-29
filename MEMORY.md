@@ -1,4 +1,3 @@
-docker compose ps -a
 # ProofPath — Engineering Memory Log
 
 Concise, factual engineering log tracking local environment setup, implementation notes against `ARCHITECTURE.md`, and phase verification status.
@@ -9,17 +8,15 @@ Concise, factual engineering log tracking local environment setup, implementatio
 
 | Component | Version / Setup | Notes |
 |---|---|---|
-| OS & Shell | Windows (PowerShell 5.1), workspace under OneDrive | Docker Desktop running Linux containers |
-| Docker / Compose | Docker `29.10.1`, Docker Compose `v5.8.1` | BuildKit gRPC file reader fails on OneDrive reparse-point files (`invalid file request Dockerfile`); build the local image with `DOCKER_BUILDKIT=0` (`$env:DOCKER_BUILDKIT='0'; docker build -t proofpath-app:local .`) then start via `docker compose up -d --no-build`. |
+| OS & Shell | Windows (PowerShell 5.1), workspace under OneDrive | Direct local execution (Docker & GCP permanently retired) |
 | Host Python venv | `.venv` using CPython `3.14.2` | Dev/test tools installed in `.venv\Scripts\` |
-| Container Python | `python:3.12-slim` + `uv` (`>=0.5.0`) | Matches `ARCHITECTURE.md` §0.2 (`Python 3.12+`); `uv.lock` generated via container `uv` and committed at repo root |
 | Ruff | `0.17.6` | Line length `100`, target `py312` |
 | mypy | `2.4.1` | `strict = true` on `proofpath.contracts.*`, `proofpath.ports.*`, `proofpath.db.*` |
 | import-linter | `2.17` | Enforces all 4 Appendix D boundary contracts |
 | pytest | `9.2.0` | Unit (`tests/unit/`), adversarial RLS (`tests/rls/`), integration (`tests/integration/`) |
-| Local Backing Services | `postgres:16-alpine` (`5432`), `gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators` (`8085`), `api` (`8000`), `worker` (`8001`), `local-pusher`, `ui` (`3000` -> nginx `:80`) | Zero GCP credentials required locally (`EXTRACTOR_BACKEND=fake`, `ANALYTICS_BACKEND=jsonl`) |
-| Frontend Toolchain | Node `v24.12.0`, npm `11.6.2`, React `19`, TypeScript `5.8` (`strict: true`), Vite `8.4.4`, Tailwind CSS `v4`, Vitest `4.1.12` + RTL | Approved Phase 4 amendment (ADR-07): replaces Streamlit UI with `frontend/` + `Dockerfile.ui` |
-| Phase 2 Runtime Deps | `pypdf[crypto]` `7.3.0`, `google-genai` `3.7.0`, `httpx` `0.29.0` (container), `tzdata` `2026.6` | `tzdata` ensures `ZoneInfo("Asia/Kolkata")` works on Windows; `uv.lock` refreshed |
+| Local Backing Services | Neon Serverless PostgreSQL (`muddy-dew-85349874`, `aws-ap-southeast-1`, Postgres 18), local filesystem (`STORAGE_BACKEND=local`), in-process async dispatch (`MESSAGING_BACKEND=memory`), Groq (`EXTRACTOR_BACKEND=groq`), JSONL analytics (`ANALYTICS_BACKEND=jsonl`) | Direct non-pooled Neon URL in `.env` (`OWNER_DATABASE_URL`) for Alembic + Postgres RLS |
+| Frontend Toolchain | Node `v24.12.0`, npm `11.6.2`, React `19`, TypeScript `5.8` (`strict: true`), Vite `8.4.4`, Tailwind CSS `v4`, Vitest `4.1.12` + RTL | `frontend/` dev server (`npm run dev` on `:3000`) proxies `/v1` and `/healthz` to `http://127.0.0.1:8000` |
+| Planned Hackathon Deployment | Render (FastAPI), Vercel (React/Vite), Neon (Postgres), Cloudinary or Supabase Storage (media), Groq API | 100% free-tier stack; no GCP or Docker |
 
 ---
 
@@ -83,36 +80,25 @@ Concise, factual engineering log tracking local environment setup, implementatio
 ## 4. Exact Commands to Start & Verify Locally (Windows PowerShell)
 
 ```powershell
-# 1. Build proofpath-app and proofpath-ui images (DOCKER_BUILDKIT=0 avoids OneDrive reparse-point errors)
-$env:DOCKER_BUILDKIT = '0'
-docker build -t proofpath-app:local .
-docker build -f Dockerfile.ui -t proofpath-ui:local .
+# 1. Bootstrap Neon roles, apply Alembic migrations, and seed demo tenants (idempotent)
+.venv\Scripts\python.exe -m proofpath.cli db-bootstrap
+.venv\Scripts\alembic.exe upgrade head
+.venv\Scripts\python.exe -m proofpath.cli seed-demo
 
-# 2. Start PostgreSQL 16, Pub/Sub emulator, migrate, pubsub-init, API (:8000), Worker (:8001), local-pusher, and UI (:3000)
-docker compose up -d --no-build
-docker compose ps -a
+# 2. Start FastAPI backend (with in-process async worker dispatch under MESSAGING_BACKEND=memory)
+.venv\Scripts\uvicorn.exe proofpath.api.main:app --reload --host 127.0.0.1 --port 8000
 
-# 3. Seed demo-college-a and demo-college-b (idempotent; demo password: DemoPassw0rd!2026)
-docker compose exec -T `
-  -e OWNER_DATABASE_URL="postgresql+psycopg://proofpath_owner:dev_owner_password_change_me@postgres:5432/proofpath" `
-  api python -m proofpath.cli seed-demo
+# 3. In a second terminal, start React/Vite frontend (:3000 -> proxies /v1 & /healthz to 127.0.0.1:8000)
+Push-Location frontend; npm run dev; Pop-Location
 
-# 4. Open UI & probe endpoints
-# UI: http://localhost:3000  |  API docs: http://localhost:8000/docs
-Invoke-RestMethod http://localhost:8000/healthz
-Invoke-RestMethod http://localhost:8001/healthz
-
-# 5. Run all Frontend + Python checks
-Push-Location frontend; npm run typecheck; npm run build; npm test; Pop-Location
+# 4. Run static checks, frontend tests, and live smoke test
 .venv\Scripts\ruff.exe check .
 .venv\Scripts\ruff.exe format --check .
 .venv\Scripts\mypy.exe src/proofpath
 .venv\Scripts\lint-imports.exe
 .venv\Scripts\python.exe -m proofpath.cli export-schemas --check
-.venv\Scripts\pytest.exe -v
-
-# 6. Tear down stack and volumes when finished
-docker compose down -v
+Push-Location frontend; npm run typecheck; npm test; npm run build; Pop-Location
+$env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/smoke_test.py
 ```
 
 ---
@@ -131,3 +117,39 @@ docker compose down -v
 - **CI/CD, Scripts & Runbook:**
   - `.github/workflows/ci.yml` (Python + Postgres 16, React frontend, dbt parse, Terraform fmt check) and `.github/workflows/deploy.yml` (keyless WIF auth, immutable `@sha256:` image builds for `app`/`ui`/`dbt`, `proofpath-migrate`, ordered `worker -> api -> ui` deploy, `proofpath-dbt`, `scripts/smoke_test.py`).
   - `scripts/init_secrets.sh`, `scripts/smoke_test.py`, `scripts/load_test.py` (100-concurrent burst harness), `docs/RUNBOOK.md`, and `Makefile` (`gcp-pause`, `gcp-resume`, `deploy-smoke`).
+
+---
+
+## 6. GCP & Docker Retirement + Neon Free-Tier Migration
+
+- **Retired Infrastructure:** GCP (`proofpath-dev-in` deleted) and Docker (`infra/`, `Dockerfile*`, `docker-compose.yml`, `.github/workflows/deploy.yml` deleted; Docker, `gcloud`, and `terraform` uninstalled from workstation).
+- **Neon Database Setup:** Project `muddy-dew-85349874` (org `org-still-truth-01652470`, region `aws-ap-southeast-1`, Postgres 18). Uses direct non-pooled connection in `.env` (`OWNER_DATABASE_URL`) so Alembic migrations and Postgres RLS (`app.current_tenant_id`, `app.current_user_id`, `app.actor_role`) work cleanly.
+- **Neon & Local-Worker Fixes Applied:**
+  - `src/proofpath/config.py`: Added `normalize_postgres_url()` (`postgres://`/`postgresql://` -> `postgresql+psycopg://`) and `derive_role_database_url()` (preserves query params like `sslmode=require` and `channel_binding=require` when deriving `proofpath_app` and `proofpath_worker` URLs from `OWNER_DATABASE_URL`); removed stale Cloud SQL Unix-socket logic; added `worker_database_url` and `cors_allowed_origins`.
+  - `migrations/env.py`: Normalized resolved URL via `normalize_postgres_url()`.
+  - `migrations/versions/0001_initial.py`: Changed `CREATE SCHEMA IF NOT EXISTS app AUTHORIZATION proofpath_owner` to `AUTHORIZATION CURRENT_USER` so migrations run cleanly under Neon's `neondb_owner` role.
+  - `src/proofpath/db/engine.py`: Guarded `pg_has_role` checks in `_ROLE_SAFETY_SQL` for `proofpath_owner`, `neondb_owner`, and `neon_superuser`; switched `connect_args` to `{"application_name": ...}`.
+  - `src/proofpath/cli.py`: Updated `cmd_db_bootstrap()` to idempotently configure `proofpath_app` and `proofpath_worker` (`NOSUPERUSER NOBYPASSRLS`), grant `CONNECT ON DATABASE <current_database()>` and `USAGE ON SCHEMA public`, and gracefully handle `REVOKE CREATE ON SCHEMA public FROM PUBLIC` under Neon's `neon_superuser` role.
+  - `src/proofpath/adapters/memory_publisher.py` & `src/proofpath/adapters/local_dispatch.py`: Added `on_publish` hook and `InProcessWorkerDispatcher` (lazy-importing `proofpath.worker.*` via `importlib` to preserve `import-linter` API/Worker isolation) so `MESSAGING_BACKEND=memory` dispatches `WorkerConsumer` asynchronously using `proofpath_worker`.
+  - `src/proofpath/api/main.py`: Wired `InProcessWorkerDispatcher` for local `memory` mode and added `CORSMiddleware` from `CORS_ALLOWED_ORIGINS`.
+  - `frontend/vite.config.ts` & `frontend/src/api/client.ts`: Updated Vite proxy to `127.0.0.1:8000` and added optional `VITE_API_BASE_URL` support.
+- **Pending Pre-Hackathon Tasks:**
+  - Implement a Cloudinary or Supabase Storage `BlobStorage` adapter for Render's ephemeral disk (`STORAGE_BACKEND=cloudinary` or `supabase`).
+  - Add `render.yaml` (FastAPI backend) and Vercel configuration (`VITE_API_BASE_URL` pointing to Render).
+  - Run a full end-to-end dry-run deploy 1 day before the hackathon.
+
+---
+
+## 7. Local Docker-Free E2E Verification (Neon + Live Groq + In-Process Worker)
+
+- **Stale Infra Test Cleanup (`tests/unit/test_phase5_observability_and_scripts.py`):**
+  - Removed retired `test_terraform_modules_and_envs_exist_without_secret_versions` (which asserted deleted `infra/terraform/` files) so `pytest tests/unit` passes `32/32` without weakening any core app, RLS, worker, or schema tests.
+- **Live E2E Run Against Neon (`muddy-dew-85349874`) & Live Groq (`openai/gpt-oss-20b`):**
+  - **Health, Proxy & CORS:** `GET /healthz` (`200`), `GET /readyz` (`200`, `db: ok`), `POST /internal/worker/consume` (`404`), Vite `:3000` -> `:8000` `/healthz` and `/v1/*` proxy (`200`), and `OPTIONS /v1/auth/token` CORS preflight (`access-control-allow-origin: http://localhost:3000`) all passed.
+  - **Scenario 1 (Student Happy Path, `asha@demo-a.edu.in`):** Uploaded >250-char multi-line PDF (`Asha Rao`); in-process worker picked it up under `MESSAGING_BACKEND=memory`, Groq extracted `PDF_TEXT` skills (`Data Analysis`, `Machine Learning`, `Python`, `SQL`) to `COMPLETED` / `AUTO_VERIFIED`, local blob (`STORAGE_BACKEND=local`) + HMAC preview URL + Neon `app.jobs` & `analytics_exported_at` matched.
+  - **Scenario 2 (Deduplication & Idempotency):** Same-key upload returned `202` with `Idempotent-Replayed: true` and original `job_id`; second upload without key transitioned cleanly to `DUPLICATE_SKIPPED` (`canonical_job_id` linked; `is_cross_student_duplicate` redacted to `None` for students and `False` for admins).
+  - **Scenario 3 (Dead-Letter Handling):** `<200`-char PDF triggered `MULTIMODAL` -> Groq `LLM_REQUEST_REJECTED` -> `DEAD_LETTER` (`error_retryable: false`) without crashing the worker pool.
+  - **Scenario 4 (RBAC & Multi-Tenant RLS Isolation):** Same-college peer (`vikram@demo-a.edu.in`) and cross-college student (`kabir@demo-b.edu.in`) both received `404` and empty list visibility on Asha's job; Asha received `403` across all `/v1/admin/*`, replay, and `/v1/analytics/*` endpoints.
+  - **Scenario 5 (Admin & Placement Officer Flows):** `admin@demo-a.edu.in` saw tenant jobs/users/policy/audit logs, received `404` on `demo-college-b` (`kabir_job_id`), replayed the `DEAD_LETTER` job (`202`, `replay_count=1`, worker re-processed), verified `verification_events.jsonl` export, and verified `officer@demo-a.edu.in` analytics access + `403` on `/v1/admin/users`.
+  - **Scenario 6 (Frontend Proxy Fallback):** Live Chrome DevTools connection was unavailable (`DevToolsActivePort` missing / remote debugging disabled), so all Student, Admin, and Officer frontend API flows were verified end-to-end through the live Vite proxy (`http://localhost:3000/v1/...`), including a fresh >250-char PDF upload reaching `COMPLETED` / `AUTO_VERIFIED`, alongside `npm run typecheck`, `npm test` (`4 passed`), and `npm run build`.
+- **Quality Gate Status:** `ruff check .`, `ruff format --check .`, `mypy src/proofpath` (65 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (32 passed), and `frontend` (`typecheck`, `test`, `build`) all passed.

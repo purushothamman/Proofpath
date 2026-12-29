@@ -10,7 +10,14 @@ _ROLE_SAFETY_SQL = text(
     """
     SELECT r.rolsuper,
            r.rolbypassrls,
-           pg_has_role(current_user, 'proofpath_owner', 'MEMBER') AS is_owner_member
+           (
+               (EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'proofpath_owner')
+                AND pg_has_role(current_user, 'proofpath_owner', 'MEMBER'))
+               OR (EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neondb_owner')
+                AND pg_has_role(current_user, 'neondb_owner', 'MEMBER'))
+               OR (EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'neon_superuser')
+                AND pg_has_role(current_user, 'neon_superuser', 'MEMBER'))
+           ) AS is_owner_member
     FROM pg_roles r
     WHERE r.rolname = current_user
     """
@@ -31,7 +38,7 @@ def build_engine(
         pool_pre_ping=True,
         pool_recycle=1800,
         pool_timeout=10,
-        connect_args={"options": f"-c application_name=proofpath-{service}"},
+        connect_args={"application_name": f"proofpath-{service}"},
     )
 
 

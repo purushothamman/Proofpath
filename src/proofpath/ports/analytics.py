@@ -11,6 +11,7 @@ from proofpath.contracts.api import (
     NaacNirfResponse,
     ShortlistResponse,
     SkillGapResponse,
+    StudentEvidenceResponse,
 )
 
 
@@ -82,6 +83,14 @@ class AnalyticsQueryService(Protocol):
         academic_year: str,
         department: str = "ALL",
     ) -> NaacNirfResponse: ...
+
+    def student_evidence(
+        self,
+        tenant_id: UUID,
+        student_id: UUID,
+        *,
+        skills: list[str] | None = None,
+    ) -> StudentEvidenceResponse | None: ...
 
 
 def format_freshness(ts: datetime | None) -> str | None:

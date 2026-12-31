@@ -17,6 +17,7 @@ from proofpath.contracts.api import (
     ShortlistStudentItem,
     SkillGapCell,
     SkillGapResponse,
+    StudentEvidenceResponse,
 )
 from proofpath.ports.analytics import AnalyticsExportError, AnalyticsUnavailableError
 
@@ -540,6 +541,15 @@ class BigQueryAnalyticsQueryService:
             rows=metric_rows,
         )
 
+    def student_evidence(
+        self,
+        tenant_id: UUID,
+        student_id: UUID,
+        *,
+        skills: list[str] | None = None,
+    ) -> StudentEvidenceResponse | None:
+        return None
+
 
 class StubAnalyticsQueryService:
     """Offline tenant-scoped AnalyticsQueryService for local runs without BigQuery."""
@@ -674,3 +684,14 @@ class StubAnalyticsQueryService:
             academic_year=academic_year,
             rows=rows,
         )
+
+    def student_evidence(
+        self,
+        tenant_id: UUID,
+        student_id: UUID,
+        *,
+        skills: list[str] | None = None,
+    ) -> StudentEvidenceResponse | None:
+        t_data = self._fixtures.get(tenant_id, {})
+        evidence_map: dict[UUID, StudentEvidenceResponse] = t_data.get("student_evidence", {})
+        return evidence_map.get(student_id)

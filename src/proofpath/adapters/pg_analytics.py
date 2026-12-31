@@ -8,10 +8,11 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from proofpath.contracts.api import (
+    CertificateAssessmentBadge,
     FairnessAuditRow,
     FairnessResponse,
     MatchedSkillView,
@@ -21,8 +22,10 @@ from proofpath.contracts.api import (
     ShortlistStudentItem,
     SkillGapCell,
     SkillGapResponse,
+    StudentEvidenceCertificate,
+    StudentEvidenceResponse,
 )
-from proofpath.contracts.common import DocumentBucket, DocumentType, JobStatus
+from proofpath.contracts.common import DocumentBucket, DocumentType, JobStatus, VerificationLevel
 from proofpath.db.context import system_session
 from proofpath.db.models import Job, SkillAssessment, Tenant, User
 
@@ -752,4 +755,110 @@ class PostgresAnalyticsQueryService:
             aishe_code=tenant.aishe_code if tenant else None,
             academic_year=academic_year,
             rows=rows,
+        )
+
+    def student_evidence(
+        self,
+        tenant_id: UUID,
+        student_id: UUID,
+        *,
+        skills: list[str] | None = None,
+    ) -> StudentEvidenceResponse | None:
+        searched = list(dict.fromkeys(_norm(s) for s in (skills or []) if s.strip()))
+        searched_set = set(searched)
+
+        with system_session(self._session_factory, tenant_id) as session:
+            student = session.execute(
+                select(User).where(
+                    User.user_id == student_id,
+                    User.role == "student",
+                    User.is_active.is_(True),
+                )
+            ).scalar_one_or_none()
+            if student is None:
+                return None
+
+            jobs = list(
+                session.execute(
+                    select(Job)
+                    .where(
+                        Job.submitted_by == student_id,
+                        Job.status == JobStatus.COMPLETED.value,
+                        Job.document_bucket == DocumentBucket.VERIFIED_CREDENTIAL.value,
+                        Job.verification_level.in_(sorted(_VERIFIED_LEVELS)),
+                    )
+                    .order_by(desc(Job.created_at), desc(Job.job_id))
+                )
+                .scalars()
+                .all()
+            )
+            assessments = list(
+                session.execute(
+                    select(SkillAssessment)
+                    .where(
+                        SkillAssessment.student_id == student_id,
+                        SkillAssessment.status == "COMPLETED",
+                    )
+                    .order_by(
+                        desc(SkillAssessment.completed_at),
+                        desc(SkillAssessment.started_at),
+                    )
+                )
+                .scalars()
+                .all()
+            )
+
+        latest_by_job: dict[UUID, SkillAssessment] = {}
+        for ass in assessments:
+            latest_by_job.setdefault(ass.job_id, ass)
+
+        matched_certs: list[StudentEvidenceCertificate] = []
+        other_certs: list[StudentEvidenceCertificate] = []
+        for job in jobs:
+            data = job.extracted_data or {}
+            extracted = _extract_skills(job)
+            skill_names = [disp for disp, _, _ in extracted]
+            matched_names = [disp for disp, norm_name, _ in extracted if norm_name in searched_set]
+            issuer_raw = data.get("issuer_name") or data.get("issuer_or_company")
+            issuer = str(issuer_raw).strip() if issuer_raw else None
+            title_raw = data.get("title")
+            title = str(title_raw).strip() if title_raw else (issuer or job.original_filename)
+            latest_ass = latest_by_job.get(job.job_id)
+            badge = (
+                CertificateAssessmentBadge(
+                    overall_proficiency=latest_ass.overall_proficiency,
+                    integrity_status=latest_ass.integrity_status,
+                    completed_at=latest_ass.completed_at,
+                )
+                if latest_ass is not None
+                else None
+            )
+            cert = StudentEvidenceCertificate(
+                job_id=job.job_id,
+                filename=job.original_filename,
+                credential_title=title,
+                issuer=issuer,
+                document_type=DocumentType(job.document_type) if job.document_type else None,
+                verification_level=VerificationLevel(job.verification_level or ""),
+                skills=skill_names,
+                matched_skills=matched_names,
+                created_at=job.created_at,
+                file_sha256=job.sha256,
+                latest_assessment=badge,
+            )
+            if not searched_set or matched_names:
+                matched_certs.append(cert)
+            else:
+                other_certs.append(cert)
+
+        return StudentEvidenceResponse(
+            student_id=student.user_id,
+            full_name=student.full_name,
+            roll_number=student.roll_number or "",
+            department=student.department or "",
+            graduation_year=student.graduation_year or 0,
+            total_verified_certificates=len(jobs),
+            searched_skills=searched,
+            matched_certificates=matched_certs,
+            other_certificates=other_certs,
         )

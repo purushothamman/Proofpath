@@ -468,3 +468,35 @@ class NaacNirfResponse(BaseModel):
 class StudentProfilesExportResponse(BaseModel):
     tenants: int
     students: int
+
+
+class CertificateAssessmentBadge(BaseModel):
+    overall_proficiency: int | None
+    integrity_status: str
+    completed_at: datetime | None
+
+
+class StudentEvidenceCertificate(BaseModel):
+    job_id: UUID
+    filename: str
+    credential_title: str
+    issuer: str | None
+    document_type: DocumentType | None
+    verification_level: VerificationLevel
+    skills: list[str]
+    matched_skills: list[str]
+    created_at: datetime
+    file_sha256: str
+    latest_assessment: CertificateAssessmentBadge | None = None
+
+
+class StudentEvidenceResponse(BaseModel):
+    student_id: UUID
+    full_name: str
+    roll_number: str
+    department: str
+    graduation_year: int
+    total_verified_certificates: int
+    searched_skills: list[str]
+    matched_certificates: list[StudentEvidenceCertificate]
+    other_certificates: list[StudentEvidenceCertificate]

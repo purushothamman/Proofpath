@@ -617,3 +617,35 @@ export interface PublicVerifyProfileResponse {
   credentials: PublicVerifiedCredentialItem[];
   resume_gap: PublicSkillGapItem[] | null;
 }
+
+export interface CertificateAssessmentBadge {
+  overall_proficiency: number | null;
+  integrity_status: IntegrityStatus;
+  completed_at: string | null;
+}
+
+export interface StudentEvidenceCertificate {
+  job_id: string;
+  filename: string;
+  credential_title: string;
+  issuer: string | null;
+  document_type: DocumentType | null;
+  verification_level: VerificationLevel;
+  skills: string[];
+  matched_skills: string[];
+  created_at: string;
+  file_sha256: string;
+  latest_assessment: CertificateAssessmentBadge | null;
+}
+
+export interface StudentEvidenceResponse {
+  student_id: string;
+  full_name: string;
+  roll_number: string;
+  department: string;
+  graduation_year: number;
+  total_verified_certificates: number;
+  searched_skills: string[];
+  matched_certificates: StudentEvidenceCertificate[];
+  other_certificates: StudentEvidenceCertificate[];
+}

@@ -640,6 +640,44 @@
         "title": "BulkReplayResponse",
         "type": "object"
       },
+      "CertificateAssessmentBadge": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "integrity_status": {
+            "title": "Integrity Status",
+            "type": "string"
+          },
+          "overall_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Proficiency"
+          }
+        },
+        "required": [
+          "overall_proficiency",
+          "integrity_status",
+          "completed_at"
+        ],
+        "title": "CertificateAssessmentBadge",
+        "type": "object"
+      },
       "CreateAssessmentRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3100,6 +3138,157 @@
         "title": "SocialCategory",
         "type": "string"
       },
+      "StudentEvidenceCertificate": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "credential_title": {
+            "title": "Credential Title",
+            "type": "string"
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "file_sha256": {
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "issuer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "latest_assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CertificateAssessmentBadge"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Skills",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "verification_level": {
+            "$ref": "#/components/schemas/VerificationLevel"
+          }
+        },
+        "required": [
+          "job_id",
+          "filename",
+          "credential_title",
+          "issuer",
+          "document_type",
+          "verification_level",
+          "skills",
+          "matched_skills",
+          "created_at",
+          "file_sha256"
+        ],
+        "title": "StudentEvidenceCertificate",
+        "type": "object"
+      },
+      "StudentEvidenceResponse": {
+        "properties": {
+          "department": {
+            "title": "Department",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "graduation_year": {
+            "title": "Graduation Year",
+            "type": "integer"
+          },
+          "matched_certificates": {
+            "items": {
+              "$ref": "#/components/schemas/StudentEvidenceCertificate"
+            },
+            "title": "Matched Certificates",
+            "type": "array"
+          },
+          "other_certificates": {
+            "items": {
+              "$ref": "#/components/schemas/StudentEvidenceCertificate"
+            },
+            "title": "Other Certificates",
+            "type": "array"
+          },
+          "roll_number": {
+            "title": "Roll Number",
+            "type": "string"
+          },
+          "searched_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Searched Skills",
+            "type": "array"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "total_verified_certificates": {
+            "title": "Total Verified Certificates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "student_id",
+          "full_name",
+          "roll_number",
+          "department",
+          "graduation_year",
+          "total_verified_certificates",
+          "searched_skills",
+          "matched_certificates",
+          "other_certificates"
+        ],
+        "title": "StudentEvidenceResponse",
+        "type": "object"
+      },
       "StudentProfileAdminInput": {
         "additionalProperties": false,
         "properties": {
@@ -5028,6 +5217,83 @@
           }
         },
         "summary": "Get Skill Gap",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/v1/analytics/students/{student_id}/evidence": {
+      "get": {
+        "operationId": "get_student_evidence_v1_analytics_students__student_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional comma-separated skills",
+            "in": "query",
+            "name": "skills",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional comma-separated skills",
+              "title": "Skills"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentEvidenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Student Evidence",
         "tags": [
           "analytics"
         ]

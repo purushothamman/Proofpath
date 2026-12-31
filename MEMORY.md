@@ -259,3 +259,14 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
   - `NAAC / NIRF (2026-27, ALL)`: `200`, `6` rows (`ENROLLED_STUDENTS=6`, `VERIFIED_MOOC_CERTS=16`, `VERIFIED_INTERNSHIPS=5`, `PLACEMENT_OFFERS_RECORDED=3`, `AI_ASSESSED_STUDENTS=5`, `AI_AVG_PROFICIENCY=74.9%`); CSV export `200` (`8` lines).
   - Student RBAC (`asha@demo-a.edu.in`): `403` on all 4 `/v1/analytics/*` routes.
 - **Quality Gate Status:** `ruff check .`, `ruff format --check .` (109 files), `mypy src/proofpath` (76 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (56 passed), and `frontend` (`typecheck`, 10/10 Vitest, `vite build`) all passed.
+
+---
+
+## 14. Multi-Certificate Student Evidence Modal (`GET /v1/analytics/students/{student_id}/evidence`)
+
+- **Backend:** Added `CertificateAssessmentBadge`, `StudentEvidenceCertificate` (no `risk_flags`, no pre-signed URLs), and `StudentEvidenceResponse` in `src/proofpath/contracts/api.py`, `student_evidence(...)` to `AnalyticsQueryService` (`ports/analytics.py`), `PostgresAnalyticsQueryService` (`adapters/pg_analytics.py`), and `BigQueryAnalyticsQueryService` / `StubAnalyticsQueryService` (`adapters/bq_analytics.py`). Exposed `GET /v1/analytics/students/{student_id}/evidence?skills=...` in `src/proofpath/api/routers/analytics.py` (`PLACEMENT_OFFICER`, `ADMIN`; `403` for students, `404` for cross-tenant/missing via Neon RLS).
+  - Strictly filters `COMPLETED`, `VERIFIED_CREDENTIAL`, and `AUTO_VERIFIED` / `MANUALLY_VERIFIED` (excludes `MANUAL_REVIEW`, `PLACEMENT_RECORD`, `CAREER_PROFILE`, `REJECTED`, `DEAD_LETTER`).
+  - Splits verified certificates into `matched_certificates` vs `other_certificates` (case-insensitive skill match; all under `matched_certificates` when `skills` is empty) and attaches `latest_assessment` (`overall_proficiency`, `integrity_status`, `completed_at`).
+- **Frontend:** Created `frontend/src/views/StudentEvidenceModal.tsx` (header with cohort + count, `Esc`/backdrop close, highlighted matched skill chips, collapsible other verified credentials, separate Certificate vs AI Assessed badges, lazy per-card `Preview PDF` via `/v1/jobs/{job_id}/preview-url`) and wired it into `OfficerConsole.tsx` Shortlists `View Proof`.
+- **Live Verification Against Neon (`muddy-dew-85349874` via temp `:8001`):** `officer@demo-a.edu.in` received `200` (`total=10`, `matched=8`, `other=2`, zero `risk_flags`/offers/resumes/`MANUAL_REVIEW`); lazy `GET /v1/jobs/{id}/preview-url` returned `200`; `asha@demo-a.edu.in` got `403`; `officer@demo-b.edu.in` got `404`.
+- **Quality Gate Status:** `ruff check .`, `ruff format --check .` (109 files), `mypy src/proofpath` (76 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (57 passed), and `frontend` (`typecheck`, 11/11 Vitest, `vite build`) all passed.

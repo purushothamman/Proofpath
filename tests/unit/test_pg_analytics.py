@@ -314,3 +314,113 @@ def test_naac_nirf_live_metrics_and_department_scope(monkeypatch: pytest.MonkeyP
     assert ece_by_code["VERIFIED_MOOC_CERTS"].metric_value == 0.0
     assert ece_by_code["VERIFIED_INTERNSHIPS"].metric_value == 1.0
     assert ece_by_code["AI_AVG_PROFICIENCY"].metric_value is None
+
+
+def test_student_evidence_grouping_exclusions_and_assessment_enrichment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tid = uuid4()
+    s1 = _mk_student(tid, "R1", "Asha", "CSE")
+    j_match = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.COURSE_CERTIFICATE,
+        bucket=DocumentBucket.VERIFIED_CREDENTIAL,
+        verif_level=VerificationLevel.AUTO_VERIFIED,
+        skills=["Python", "SQL"],
+    )
+    j_other = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.HACKATHON_CERTIFICATE,
+        bucket=DocumentBucket.VERIFIED_CREDENTIAL,
+        verif_level=VerificationLevel.MANUALLY_VERIFIED,
+        skills=["React"],
+    )
+    # Must be excluded: MANUAL_REVIEW, PLACEMENT_RECORD, CAREER_PROFILE, REJECTED
+    j_manual = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.INTERNSHIP_COMPLETION,
+        bucket=DocumentBucket.VERIFIED_CREDENTIAL,
+        verif_level=VerificationLevel.MANUAL_REVIEW,
+        skills=["Python"],
+    )
+    j_offer = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.INTERNSHIP_OFFER,
+        bucket=DocumentBucket.PLACEMENT_RECORD,
+        verif_level=VerificationLevel.OFFER_RECORDED,
+        skills=[],
+    )
+    j_resume = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.RESUME,
+        bucket=DocumentBucket.CAREER_PROFILE,
+        verif_level=VerificationLevel.CLAIMED_ONLY,
+        skills=["Python"],
+    )
+    j_rej = _mk_job(
+        tid,
+        s1.user_id,
+        doc_type=DocumentType.OTHER,
+        bucket=DocumentBucket.REJECTED,
+        verif_level=VerificationLevel.OFFER_RECORDED,
+        skills=[],
+    )
+    j_rej.status = JobStatus.REJECTED.value
+
+    a_match = _mk_assessment(tid, s1.user_id, j_match.job_id, 86, [("Python", 90)])
+    a_match.integrity_status = "FLAGGED"
+
+    all_jobs = [j_match, j_other, j_manual, j_offer, j_resume, j_rej]
+
+    class _Sess:
+        def execute(self, stmt: object) -> SimpleNamespace:
+            sql = str(stmt)
+            if "FROM app.users" in sql:
+                compiled = stmt.compile()  # type: ignore[attr-defined]
+                found = s1 if s1.user_id in compiled.params.values() else None
+                return SimpleNamespace(scalar_one_or_none=lambda: found)
+            if "FROM app.jobs" in sql:
+                verif = [
+                    j
+                    for j in all_jobs
+                    if j.status == JobStatus.COMPLETED.value
+                    and j.document_bucket == DocumentBucket.VERIFIED_CREDENTIAL.value
+                    and j.verification_level in {"AUTO_VERIFIED", "MANUALLY_VERIFIED"}
+                ]
+                return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: verif))
+            if "FROM app.skill_assessments" in sql:
+                return SimpleNamespace(scalars=lambda: SimpleNamespace(all=lambda: [a_match]))
+            return SimpleNamespace(scalar_one_or_none=lambda: None)
+
+    @contextmanager
+    def _sys(_sf: object, _tid: UUID):  # type: ignore[no-untyped-def]
+        yield _Sess()
+
+    monkeypatch.setattr(pg, "system_session", _sys)
+    svc = pg.PostgresAnalyticsQueryService(MagicMock())
+
+    # Filtered by skills: splits into matched & other, attaches assessment, omits risk_flags
+    resp = svc.student_evidence(tid, s1.user_id, skills=["PYTHON", "sql"])
+    assert resp is not None
+    assert resp.total_verified_certificates == 2
+    assert [c.job_id for c in resp.matched_certificates] == [j_match.job_id]
+    assert resp.matched_certificates[0].matched_skills == ["Python", "SQL"]
+    assert resp.matched_certificates[0].latest_assessment is not None
+    assert resp.matched_certificates[0].latest_assessment.overall_proficiency == 86
+    assert resp.matched_certificates[0].latest_assessment.integrity_status == "FLAGGED"
+    assert [c.job_id for c in resp.other_certificates] == [j_other.job_id]
+    assert "risk_flags" not in resp.model_dump_json()
+
+    # Empty skills: all verified certs returned cleanly under matched_certificates
+    resp_all = svc.student_evidence(tid, s1.user_id, skills=None)
+    assert resp_all is not None
+    assert len(resp_all.matched_certificates) == 2
+    assert resp_all.other_certificates == []
+
+    # Cross-tenant / unknown student returns None (-> 404 in router)
+    assert svc.student_evidence(tid, uuid4(), skills=["python"]) is None

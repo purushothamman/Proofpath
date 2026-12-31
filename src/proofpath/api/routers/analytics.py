@@ -7,6 +7,7 @@ import io
 import re
 from datetime import UTC, datetime
 from typing import Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
@@ -24,6 +25,7 @@ from proofpath.contracts.api import (
     NaacNirfResponse,
     ShortlistResponse,
     SkillGapResponse,
+    StudentEvidenceResponse,
 )
 from proofpath.contracts.common import Role
 from proofpath.ports.analytics import AnalyticsUnavailableError
@@ -267,3 +269,40 @@ def get_naac_nirf_summary(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.get("/students/{student_id}/evidence", response_model=StudentEvidenceResponse)
+def get_student_evidence(
+    student_id: UUID,
+    request: Request,
+    skills: str | None = Query(default=None, description="Optional comma-separated skills"),
+    principal: Principal = Depends(require_roles(Role.PLACEMENT_OFFICER, Role.ADMIN)),
+    container: AppContainer = Depends(get_container),
+) -> StudentEvidenceResponse:
+    skill_list = [s.strip() for s in (skills or "").split(",") if s.strip()]
+    if len(skill_list) > 10:
+        raise ApiError(422, "VALIDATION_ERROR", "skills may contain at most 10 values.")
+    try:
+        resp = container.analytics_query.student_evidence(
+            principal.tenant_id,
+            student_id,
+            skills=skill_list or None,
+        )
+    except AnalyticsUnavailableError as exc:
+        raise ApiError(
+            503, "ANALYTICS_UNAVAILABLE", "Analytics service is temporarily unavailable."
+        ) from exc
+    if resp is None:
+        raise ApiError(404, "NOT_FOUND", "Student not found.")
+
+    record_analytics_audit(
+        container.session_factory,
+        principal,
+        action="ANALYTICS_QUERIED",
+        endpoint="student-evidence",
+        filters={"student_id": str(student_id), "skills": skill_list},
+        request_id=get_request_id(request),
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+    )
+    return resp

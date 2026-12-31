@@ -10,6 +10,7 @@ import type {
   SkillGapCell,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { StudentEvidenceModal } from "./StudentEvidenceModal";
 
 type Tab = "shortlists" | "review" | "skills" | "skill-gap" | "fairness" | "naac";
 
@@ -41,6 +42,7 @@ export function OfficerConsole() {
   const [gradYearFilter, setGradYearFilter] = useState("");
   const [minEvidence, setMinEvidence] = useState(1);
   const [shortlists, setShortlists] = useState<ShortlistResponse | null>(null);
+  const [evidenceStudentId, setEvidenceStudentId] = useState<string | null>(null);
 
   // Skill gap state
   const [gapCells, setGapCells] = useState<SkillGapCell[]>([]);
@@ -344,12 +346,10 @@ export function OfficerConsole() {
                         </div>
                       </td>
                       <td className="py-2">
-                        {st.matched_skills[0]?.evidence_job_ids[0] && (
+                        {st.student_verified_credential_count > 0 && (
                           <button
                             type="button"
-                            onClick={() =>
-                              void handlePreview(st.matched_skills[0].evidence_job_ids[0])
-                            }
+                            onClick={() => setEvidenceStudentId(st.student_id)}
                             className="text-xs font-medium text-indigo-600 hover:underline"
                           >
                             View Proof
@@ -750,6 +750,14 @@ export function OfficerConsole() {
             </div>
           )}
         </section>
+      )}
+
+      {evidenceStudentId && (
+        <StudentEvidenceModal
+          studentId={evidenceStudentId}
+          skills={skillsInput}
+          onClose={() => setEvidenceStudentId(null)}
+        />
       )}
     </div>
   );

@@ -27,6 +27,7 @@ import type {
   ShareLinkUpsertRequest,
   ShortlistResponse,
   SkillGapResponse,
+  StudentEvidenceResponse,
   StudentSkillProfileResponse,
   SubmissionAcceptedResponse,
   SubmitAnswerRequest,
@@ -126,6 +127,7 @@ export interface ApiClient {
     limit?: number;
     offset?: number;
   }): Promise<ShortlistResponse>;
+  getStudentEvidence(studentId: string, skills?: string): Promise<StudentEvidenceResponse>;
   getSkillGap(params?: {
     graduation_year?: number;
     department?: string;
@@ -291,6 +293,11 @@ export function createApiClient(
     },
     getShortlists(params) {
       return requestJson<ShortlistResponse>(`/v1/analytics/shortlists${toQueryString(params)}`);
+    },
+    getStudentEvidence(studentId, skills) {
+      return requestJson<StudentEvidenceResponse>(
+        `/v1/analytics/students/${studentId}/evidence${toQueryString({ skills })}`,
+      );
     },
     getSkillGap(params = {}) {
       return requestJson<SkillGapResponse>(`/v1/analytics/skill-gap${toQueryString(params)}`);

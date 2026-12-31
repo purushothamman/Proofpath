@@ -1143,4 +1143,134 @@ describe("ProofPath React UI", () => {
       },
     ]);
   });
+
+  it("opens StudentEvidenceModal from Officer Shortlists and lazily previews individual PDFs", async () => {
+    const openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
+    const previewCalls: string[] = [];
+
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-off",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u2", tenant_id: "t1", role: "placement_officer", full_name: "Rohan" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u2",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "placement_officer",
+          full_name: "Rohan",
+          email: "officer@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.startsWith("/v1/analytics/shortlists")) {
+        return jsonResponse({
+          data_freshness: "2026-12-31T10:00:00Z",
+          resolved_skills: ["python", "sql"],
+          uncurated_skills: [],
+          total: 1,
+          items: [
+            {
+              student_id: "s-asha",
+              roll_number: "21CSE042",
+              full_name: "Asha Rao",
+              department: "CSE",
+              program: "BTECH",
+              graduation_year: 2027,
+              matched_skills: [
+                {
+                  skill: "Python",
+                  evidence_count: 2,
+                  max_confidence: 0.95,
+                  latest_evidence_date: "2026-07-31",
+                  evidence_job_ids: ["j-1", "j-2"],
+                },
+              ],
+              student_verified_skill_count: 4,
+              student_verified_credential_count: 2,
+              shortlist_eligible: true,
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/analytics/students/s-asha/evidence")) {
+        return jsonResponse({
+          student_id: "s-asha",
+          full_name: "Asha Rao",
+          roll_number: "21CSE042",
+          department: "CSE",
+          graduation_year: 2027,
+          total_verified_certificates: 2,
+          searched_skills: ["python", "sql"],
+          matched_certificates: [
+            {
+              job_id: "j-1",
+              filename: "nptel_python.pdf",
+              credential_title: "NPTEL Python & SQL",
+              issuer: "NPTEL",
+              document_type: "COURSE_CERTIFICATE",
+              verification_level: "AUTO_VERIFIED",
+              skills: ["Python", "SQL"],
+              matched_skills: ["Python", "SQL"],
+              created_at: "2026-12-20T10:00:00Z",
+              file_sha256: "a".repeat(64),
+              latest_assessment: {
+                overall_proficiency: 88,
+                integrity_status: "CLEAN",
+                completed_at: "2026-12-21T10:00:00Z",
+              },
+            },
+          ],
+          other_certificates: [
+            {
+              job_id: "j-2",
+              filename: "aws_ccp.pdf",
+              credential_title: "AWS Cloud Practitioner",
+              issuer: "AWS",
+              document_type: "COURSE_CERTIFICATE",
+              verification_level: "MANUALLY_VERIFIED",
+              skills: ["AWS"],
+              matched_skills: [],
+              created_at: "2026-12-18T10:00:00Z",
+              file_sha256: "b".repeat(64),
+              latest_assessment: null,
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/jobs/") && url.endsWith("/preview-url")) {
+        previewCalls.push(url);
+        return jsonResponse({ url: "http://127.0.0.1:8000/signed.pdf", expires_at: "2026-12-31T12:00:00Z" });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("officer@demo-a.edu.in");
+    await screen.findByRole("button", { name: "Search Shortlists" });
+    fireEvent.click(screen.getByRole("button", { name: "Search Shortlists" }));
+    await screen.findByRole("button", { name: "View Proof" });
+    fireEvent.click(screen.getByRole("button", { name: "View Proof" }));
+
+    await screen.findByText("NPTEL Python & SQL");
+    expect(screen.getByText("AWS Cloud Practitioner")).toBeInTheDocument();
+    expect(screen.getByText("Assessed: 88%")).toBeInTheDocument();
+    expect(screen.getByText("MANUALLY_VERIFIED")).toBeInTheDocument();
+    expect(previewCalls).toHaveLength(0);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Preview PDF" })[1]);
+    await waitFor(() => expect(previewCalls).toEqual(["/v1/jobs/j-2/preview-url"]));
+    expect(openSpy).toHaveBeenCalledWith(
+      "http://127.0.0.1:8000/signed.pdf",
+      "_blank",
+      "noopener,noreferrer",
+    );
+  });
 });

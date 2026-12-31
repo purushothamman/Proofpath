@@ -5,7 +5,22 @@ export type JobStatus =
   | "PROCESSING"
   | "COMPLETED"
   | "DUPLICATE_SKIPPED"
-  | "DEAD_LETTER";
+  | "DEAD_LETTER"
+  | "REJECTED";
+
+export type DocumentType =
+  | "COURSE_CERTIFICATE"
+  | "HACKATHON_CERTIFICATE"
+  | "INTERNSHIP_COMPLETION"
+  | "RESUME"
+  | "INTERNSHIP_OFFER"
+  | "OTHER";
+
+export type DocumentBucket =
+  | "VERIFIED_CREDENTIAL"
+  | "CAREER_PROFILE"
+  | "PLACEMENT_RECORD"
+  | "REJECTED";
 
 export type CredentialType =
   | "INTERNSHIP_CERTIFICATE"
@@ -15,7 +30,13 @@ export type CredentialType =
   | "RESUME"
   | "OTHER";
 
-export type VerificationLevel = "AUTO_VERIFIED" | "NEEDS_REVIEW" | "SELF_DECLARED";
+export type VerificationLevel =
+  | "AUTO_VERIFIED"
+  | "MANUAL_REVIEW"
+  | "NEEDS_REVIEW"
+  | "CLAIMED_ONLY"
+  | "SELF_DECLARED"
+  | "OFFER_RECORDED";
 
 export type MimeType = "application/pdf" | "image/png" | "image/jpeg";
 
@@ -117,6 +138,10 @@ export interface JobSummary {
   submitted_by: StudentRef;
   original_filename: string;
   document_type_hint: CredentialType | null;
+  document_type?: DocumentType | null;
+  document_bucket?: DocumentBucket | null;
+  risk_flags?: string[];
+  shareable_with_recruiters?: boolean;
   verification_level: VerificationLevel | null;
   error_code: string | null;
   error_retryable: boolean | null;
@@ -137,6 +162,10 @@ export interface JobDetail {
   status_detail: string;
   submitted_by: StudentRef;
   document_type_hint: CredentialType | null;
+  document_type?: DocumentType | null;
+  document_bucket?: DocumentBucket | null;
+  risk_flags?: string[];
+  shareable_with_recruiters?: boolean;
   original_filename: string;
   mime_type: MimeType;
   file_size_bytes: number;
@@ -178,6 +207,10 @@ export interface CredentialItem {
   job_id: string;
   student: StudentRef;
   credential_type: CredentialType;
+  document_type?: DocumentType | null;
+  document_bucket?: DocumentBucket | null;
+  risk_flags?: string[];
+  shareable_with_recruiters?: boolean;
   title: string;
   issuer_name: string | null;
   issue_date: string | null;

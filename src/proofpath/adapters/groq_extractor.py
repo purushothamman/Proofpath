@@ -28,7 +28,7 @@ def _enforce_strict_schema(node: Any) -> Any:
     if not isinstance(node, dict):
         return node
 
-    out = {k: _enforce_strict_schema(v) for k, v in node.items()}
+    out = {k: _enforce_strict_schema(v) for k, v in node.items() if k != "default"}
     if out.get("type") == "object" and isinstance(out.get("properties"), dict):
         out["additionalProperties"] = False
         out["required"] = list(out["properties"].keys())

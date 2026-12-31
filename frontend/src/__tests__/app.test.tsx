@@ -477,4 +477,202 @@ describe("ProofPath React UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Audit Logs" }));
     await screen.findByText("JOB_REPLAY_REQUESTED");
   });
+
+  it("separates student uploads into 3 buckets, shows rejection notice, and displays admin manual review risk flags", async () => {
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-stu",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u1", tenant_id: "t1", role: "student", full_name: "Asha Rao" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u1",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "student",
+          full_name: "Asha Rao",
+          email: "asha@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.startsWith("/v1/jobs")) {
+        return jsonResponse({
+          items: [
+            {
+              job_id: "j-rej",
+              status: "REJECTED",
+              submitted_by: { user_id: "u1", full_name: null, roll_number: null },
+              original_filename: "aadhaar.pdf",
+              document_type_hint: null,
+              document_type: "OTHER",
+              document_bucket: "REJECTED",
+              risk_flags: [],
+              shareable_with_recruiters: false,
+              verification_level: null,
+              error_code: "INVALID_DOCUMENT_TYPE",
+              error_retryable: false,
+              attempt_count: 1,
+              replay_count: 0,
+              created_at: "2026-12-31T10:00:00Z",
+              terminal_at: "2026-12-31T10:00:02Z",
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      if (url.startsWith("/v1/credentials")) {
+        return jsonResponse({
+          items: [
+            {
+              job_id: "c-course",
+              student: { user_id: "u1", full_name: null, roll_number: null },
+              credential_type: "COURSE_CERTIFICATION",
+              document_type: "COURSE_CERTIFICATE",
+              document_bucket: "VERIFIED_CREDENTIAL",
+              risk_flags: [],
+              shareable_with_recruiters: true,
+              title: "NPTEL Python Course",
+              issuer_name: "NPTEL",
+              issue_date: "2026-02-15",
+              start_date: null,
+              end_date: null,
+              skills: [{ name: "Python", name_normalized: "python", confidence: 0.96 }],
+              scores: [],
+              verification_level: "AUTO_VERIFIED",
+              holder_name_match: "MATCH",
+              warnings: [],
+              verified_at: "2026-12-31T10:00:05Z",
+            },
+            {
+              job_id: "c-res",
+              student: { user_id: "u1", full_name: null, roll_number: null },
+              credential_type: "RESUME",
+              document_type: "RESUME",
+              document_bucket: "CAREER_PROFILE",
+              risk_flags: [],
+              shareable_with_recruiters: false,
+              title: "Asha Rao CV",
+              issuer_name: null,
+              issue_date: null,
+              start_date: null,
+              end_date: null,
+              skills: [{ name: "Rust", name_normalized: "rust", confidence: 0.85 }],
+              scores: [],
+              verification_level: "CLAIMED_ONLY",
+              holder_name_match: "MATCH",
+              warnings: [],
+              verified_at: "2026-12-31T10:00:06Z",
+            },
+            {
+              job_id: "c-off",
+              student: { user_id: "u1", full_name: null, roll_number: null },
+              credential_type: "OTHER",
+              document_type: "INTERNSHIP_OFFER",
+              document_bucket: "PLACEMENT_RECORD",
+              risk_flags: [],
+              shareable_with_recruiters: false,
+              title: "Zoho SDE Offer",
+              issuer_name: "Zoho Corp",
+              issue_date: "2026-03-01",
+              start_date: null,
+              end_date: null,
+              skills: [],
+              scores: [],
+              verification_level: "OFFER_RECORDED",
+              holder_name_match: "MATCH",
+              warnings: [],
+              verified_at: "2026-12-31T10:00:07Z",
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("asha@demo-a.edu.in");
+
+    await screen.findByText("NPTEL Python Course");
+    expect(screen.getByText(/deleted from storage/i)).toBeInTheDocument();
+    expect(screen.getByText("Deleted")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Career Profile \(Resume\)/ }));
+    await screen.findByText("Asha Rao CV");
+    expect(screen.getByText("Claimed Only — Not Verified")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Placement Records \(Offers\)/ }));
+    await screen.findByText("Zoho SDE Offer");
+    expect(screen.getByText(/Private \(Not Shareable\)/)).toBeInTheDocument();
+  });
+
+  it("renders Admin Console Manual Review tab with highlighted risk flags", async () => {
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-adm",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u3", tenant_id: "t1", role: "admin", full_name: "Meera" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u3",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "admin",
+          full_name: "Meera",
+          email: "admin@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.includes("verification_level=MANUAL_REVIEW")) {
+        return jsonResponse({
+          items: [
+            {
+              job_id: "j-int",
+              status: "COMPLETED",
+              submitted_by: { user_id: "s1", full_name: "Asha Rao", roll_number: "21CSE042" },
+              original_filename: "intern_letter.pdf",
+              document_type_hint: "INTERNSHIP_CERTIFICATE",
+              document_type: "INTERNSHIP_COMPLETION",
+              document_bucket: "VERIFIED_CREDENTIAL",
+              risk_flags: ["PERSONAL_EMAIL_DOMAIN", "MISSING_DURATION_OR_DATES"],
+              shareable_with_recruiters: false,
+              verification_level: "MANUAL_REVIEW",
+              error_code: null,
+              error_retryable: null,
+              attempt_count: 1,
+              replay_count: 0,
+              created_at: "2026-12-31T10:00:00Z",
+              terminal_at: "2026-12-31T10:00:05Z",
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      if (url.startsWith("/v1/jobs")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("admin@demo-a.edu.in");
+
+    await screen.findByRole("button", { name: "Manual Review" });
+    fireEvent.click(screen.getByRole("button", { name: "Manual Review" }));
+    await screen.findByText("INTERNSHIP_COMPLETION");
+    expect(screen.getByText("PERSONAL_EMAIL_DOMAIN")).toBeInTheDocument();
+    expect(screen.getByText("MISSING_DURATION_OR_DATES")).toBeInTheDocument();
+  });
 });

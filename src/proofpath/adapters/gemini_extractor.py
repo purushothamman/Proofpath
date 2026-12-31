@@ -16,7 +16,7 @@ from proofpath.ports.extractor import (
     ProofPathError,
 )
 
-PROMPT_VERSION = "extract_credential_v1"
+PROMPT_VERSION = "extract_credential_v2"
 _PROMPT_PATH = Path(__file__).resolve().parents[1] / "worker" / "prompts" / f"{PROMPT_VERSION}.md"
 
 

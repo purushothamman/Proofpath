@@ -5,6 +5,8 @@ import type {
   BulkReplayResponse,
   CredentialListResponse,
   CredentialType,
+  DocumentBucket,
+  DocumentType,
   ErrorEnvelope,
   FairnessResponse,
   JobDetail,
@@ -23,6 +25,7 @@ import type {
   TokenResponse,
   UserAdminView,
   UserListResponse,
+  VerificationLevel,
 } from "./types";
 
 export class ApiClientError extends Error {
@@ -86,12 +89,20 @@ export interface ApiClient {
   ): Promise<SubmissionAcceptedResponse>;
   listJobs(params?: {
     status?: JobStatus[];
+    verification_level?: VerificationLevel;
+    document_bucket?: DocumentBucket;
+    document_type?: DocumentType;
     limit?: number;
     cursor?: string;
   }): Promise<JobListResponse>;
   getJob(jobId: string): Promise<JobDetail>;
   getPreviewUrl(jobId: string): Promise<PreviewUrlResponse>;
-  listCredentials(params?: { limit?: number; cursor?: string }): Promise<CredentialListResponse>;
+  listCredentials(params?: {
+    document_bucket?: DocumentBucket;
+    verification_level?: VerificationLevel;
+    limit?: number;
+    cursor?: string;
+  }): Promise<CredentialListResponse>;
   replayJob(jobId: string, reason: string): Promise<ReplayAcceptedResponse>;
   bulkReplayJobs(jobIds: string[], reason: string): Promise<BulkReplayResponse>;
   getShortlists(params: {
@@ -207,6 +218,9 @@ export function createApiClient(
       for (const s of params.status ?? []) {
         qs.append("status", s);
       }
+      if (params.verification_level) qs.set("verification_level", params.verification_level);
+      if (params.document_bucket) qs.set("document_bucket", params.document_bucket);
+      if (params.document_type) qs.set("document_type", params.document_type);
       if (params.limit) qs.set("limit", String(params.limit));
       if (params.cursor) qs.set("cursor", params.cursor);
       const q = qs.toString();

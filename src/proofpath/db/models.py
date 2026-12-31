@@ -90,6 +90,14 @@ class Job(Base):
     submitted_by: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="QUEUED")
     document_type_hint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_type: Mapped[str | None] = mapped_column(Text, nullable=True)
+    document_bucket: Mapped[str | None] = mapped_column(Text, nullable=True)
+    risk_flags: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=FetchedValue()
+    )
+    shareable_with_recruiters: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=FetchedValue()
+    )
     original_filename: Mapped[str] = mapped_column(Text, nullable=False)
     safe_filename: Mapped[str] = mapped_column(Text, nullable=False)
     mime_type: Mapped[str] = mapped_column(Text, nullable=False)

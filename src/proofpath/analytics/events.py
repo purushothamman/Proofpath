@@ -38,6 +38,7 @@ def build_verification_event_row(
         JobStatus.COMPLETED.value,
         JobStatus.DUPLICATE_SKIPPED.value,
         JobStatus.DEAD_LETTER.value,
+        JobStatus.REJECTED.value,
     ):
         raise ValueError(f"Cannot build terminal verification event for status={job.status}")
     if job.terminal_at is None:

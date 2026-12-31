@@ -23,6 +23,8 @@ from proofpath.analytics.events import build_verification_event_row, compute_ver
 from proofpath.config import Settings
 from proofpath.contracts.common import (
     CredentialType,
+    DocumentBucket,
+    DocumentType,
     ExtractionMethod,
     JobStatus,
     MimeType,
@@ -178,14 +180,18 @@ def test_normalize_rules_v1_through_v18() -> None:
     assert match_holder_name("John Doe", "Asha Rao") == "MISMATCH"
     assert normalize_issuer_name("Acme Technologies Pvt. Ltd.") == "acme technologies"
 
-    # V2: unsupported document -> permanent NOT_A_SUPPORTED_DOCUMENT
+    # V2: unsupported document -> permanent INVALID_DOCUMENT_TYPE
     unsupported = ExtractionResult(
         extraction=GeminiCredentialExtraction(
             is_supported_document=False,
+            document_type=DocumentType.OTHER,
             credential_type=CredentialType.OTHER,
             title=None,
             holder_name=None,
             issuer_name=None,
+            issuer_or_company=None,
+            is_third_party_issued=False,
+            internship_metadata=None,
             issue_date=None,
             start_date=None,
             end_date=None,
@@ -197,19 +203,23 @@ def test_normalize_rules_v1_through_v18() -> None:
             overall_confidence=0.9,
         ),
         llm_model="gemini-2.5-flash",
-        prompt_version="extract_credential_v1",
+        prompt_version="extract_credential_v2",
     )
     with pytest.raises(ProofPathError) as exc_v2:
         build_credential(unsupported, doc=doc, context=ctx, policy=policy)
-    assert exc_v2.value.code == "NOT_A_SUPPORTED_DOCUMENT"
+    assert exc_v2.value.code == "INVALID_DOCUMENT_TYPE"
 
     # V13: confidence out of bounds -> retryable LLM_OUTPUT_INVALID
     bad_conf = ExtractionResult(
         extraction=unsupported.extraction.model_copy(
-            update={"is_supported_document": True, "overall_confidence": 1.5}
+            update={
+                "is_supported_document": True,
+                "document_type": DocumentType.COURSE_CERTIFICATE,
+                "overall_confidence": 1.5,
+            }
         ),
         llm_model="gemini-2.5-flash",
-        prompt_version="extract_credential_v1",
+        prompt_version="extract_credential_v2",
     )
     with pytest.raises(ProofPathError) as exc_v13:
         build_credential(bad_conf, doc=doc, context=ctx, policy=policy)
@@ -228,10 +238,14 @@ def test_normalize_rules_v1_through_v18() -> None:
     tricky = ExtractionResult(
         extraction=GeminiCredentialExtraction(
             is_supported_document=True,
+            document_type=DocumentType.INTERNSHIP_COMPLETION,
             credential_type=CredentialType.INTERNSHIP_CERTIFICATE,
             title="   ",  # V3 TITLE_INFERRED
             holder_name="Wrong Person",  # V11 HOLDER_NAME_MISMATCH (blocking)
             issuer_name="   ",  # V10 ISSUER_MISSING (blocking)
+            issuer_or_company="   ",
+            is_third_party_issued=True,
+            internship_metadata=None,
             issue_date="2026-12-20",  # V6 FUTURE_DATE vs 2026-12-07 (blocking)
             start_date="1975-01-01",  # V5 DATE_OUT_OF_RANGE
             end_date="not-a-date",  # V4 DATE_UNPARSEABLE
@@ -262,7 +276,8 @@ def test_normalize_rules_v1_through_v18() -> None:
         tricky, doc=doc, context=ctx, policy=policy, today_ist=date(2026, 12, 7)
     )
     assert cred.title == "Internship Certificate"
-    assert cred.verification_level == VerificationLevel.NEEDS_REVIEW
+    assert cred.verification_level == VerificationLevel.MANUAL_REVIEW
+    assert cred.document_bucket == DocumentBucket.VERIFIED_CREDENTIAL
     assert cred.verification_url is None
     assert len(cred.skills) == 30
     assert len(cred.scores) == 1
@@ -283,14 +298,18 @@ def test_normalize_rules_v1_through_v18() -> None:
     }
     assert expected_warnings.issubset(set(cred.warnings))
 
-    # V17: RESUME is always SELF_DECLARED even with clean high confidence
+    # V17: RESUME routes to CAREER_PROFILE with CLAIMED_ONLY even with high confidence
     resume_res = ExtractionResult(
         extraction=GeminiCredentialExtraction(
             is_supported_document=True,
+            document_type=DocumentType.RESUME,
             credential_type=CredentialType.RESUME,
             title="Asha Rao Resume",
             holder_name="Asha Rao",
             issuer_name=None,
+            issuer_or_company=None,
+            is_third_party_issued=False,
+            internship_metadata=None,
             issue_date="2026-10-01",
             start_date=None,
             end_date=None,
@@ -302,7 +321,7 @@ def test_normalize_rules_v1_through_v18() -> None:
             overall_confidence=0.95,
         ),
         llm_model="gemini-2.5-flash",
-        prompt_version="extract_credential_v1",
+        prompt_version="extract_credential_v2",
     )
     resume_cred = build_credential(
         resume_res,
@@ -323,7 +342,9 @@ def test_normalize_rules_v1_through_v18() -> None:
         policy=policy,
         today_ist=date(2026, 12, 7),
     )
-    assert resume_cred.verification_level == VerificationLevel.SELF_DECLARED
+    assert resume_cred.verification_level == VerificationLevel.CLAIMED_ONLY
+    assert resume_cred.document_bucket == DocumentBucket.CAREER_PROFILE
+    assert resume_cred.shareable_with_recruiters is False
     assert ExtractionWarning.ISSUER_MISSING not in resume_cred.warnings
 
 
@@ -393,10 +414,14 @@ def test_gemini_extractor_mocked_responses_and_errors() -> None:
 
     valid_json = GeminiCredentialExtraction(
         is_supported_document=True,
+        document_type=DocumentType.INTERNSHIP_COMPLETION,
         credential_type=CredentialType.INTERNSHIP_CERTIFICATE,
         title="Software Intern",
         holder_name="Asha Rao",
         issuer_name="Acme",
+        issuer_or_company="Acme",
+        is_third_party_issued=True,
+        internship_metadata=None,
         issue_date="2026-07-01",
         start_date=None,
         end_date=None,

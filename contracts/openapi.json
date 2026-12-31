@@ -358,6 +358,26 @@
           "credential_type": {
             "$ref": "#/components/schemas/CredentialType"
           },
+          "document_bucket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentBucket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "end_date": {
             "anyOf": [
               {
@@ -402,12 +422,24 @@
             "title": "Job Id",
             "type": "string"
           },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
           "scores": {
             "items": {
               "$ref": "#/components/schemas/Score"
             },
             "title": "Scores",
             "type": "array"
+          },
+          "shareable_with_recruiters": {
+            "default": false,
+            "title": "Shareable With Recruiters",
+            "type": "boolean"
           },
           "skills": {
             "items": {
@@ -533,6 +565,28 @@
         "title": "CredentialType",
         "type": "string"
       },
+      "DocumentBucket": {
+        "enum": [
+          "VERIFIED_CREDENTIAL",
+          "CAREER_PROFILE",
+          "PLACEMENT_RECORD",
+          "REJECTED"
+        ],
+        "title": "DocumentBucket",
+        "type": "string"
+      },
+      "DocumentType": {
+        "enum": [
+          "COURSE_CERTIFICATE",
+          "HACKATHON_CERTIFICATE",
+          "INTERNSHIP_COMPLETION",
+          "RESUME",
+          "INTERNSHIP_OFFER",
+          "OTHER"
+        ],
+        "title": "DocumentType",
+        "type": "string"
+      },
       "ExtractedCredential": {
         "additionalProperties": false,
         "properties": {
@@ -550,6 +604,26 @@
           },
           "credential_type": {
             "$ref": "#/components/schemas/CredentialType"
+          },
+          "document_bucket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentBucket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "end_date": {
             "anyOf": [
@@ -605,6 +679,27 @@
             "title": "Holder Name Match",
             "type": "string"
           },
+          "internship_metadata": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InternshipMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_third_party_issued": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Third Party Issued"
+          },
           "issue_date": {
             "anyOf": [
               {
@@ -641,6 +736,18 @@
             ],
             "title": "Issuer Name Normalized"
           },
+          "issuer_or_company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Or Company"
+          },
           "llm_model": {
             "maxLength": 100,
             "title": "Llm Model",
@@ -657,6 +764,13 @@
             "title": "Prompt Version",
             "type": "string"
           },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
           "scores": {
             "items": {
               "$ref": "#/components/schemas/Score"
@@ -664,6 +778,11 @@
             "maxItems": 20,
             "title": "Scores",
             "type": "array"
+          },
+          "shareable_with_recruiters": {
+            "default": false,
+            "title": "Shareable With Recruiters",
+            "type": "boolean"
           },
           "skills": {
             "items": {
@@ -973,6 +1092,49 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "InternshipMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "duration_text": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Text"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "signatory_or_contact": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signatory Or Contact"
+          }
+        },
+        "title": "InternshipMetadata",
+        "type": "object"
+      },
       "JobDetail": {
         "properties": {
           "attempt_count": {
@@ -995,6 +1157,26 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "document_bucket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentBucket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "document_type_hint": {
             "anyOf": [
@@ -1087,9 +1269,21 @@
             "title": "Replay Count",
             "type": "integer"
           },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
           "sha256": {
             "title": "Sha256",
             "type": "string"
+          },
+          "shareable_with_recruiters": {
+            "default": false,
+            "title": "Shareable With Recruiters",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
@@ -1224,7 +1418,8 @@
           "PROCESSING",
           "COMPLETED",
           "DUPLICATE_SKIPPED",
-          "DEAD_LETTER"
+          "DEAD_LETTER",
+          "REJECTED"
         ],
         "title": "JobStatus",
         "type": "string"
@@ -1239,6 +1434,26 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "document_bucket": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentBucket"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentType"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "document_type_hint": {
             "anyOf": [
@@ -1284,6 +1499,18 @@
           "replay_count": {
             "title": "Replay Count",
             "type": "integer"
+          },
+          "risk_flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "shareable_with_recruiters": {
+            "default": false,
+            "title": "Shareable With Recruiters",
+            "type": "boolean"
           },
           "status": {
             "$ref": "#/components/schemas/JobStatus"
@@ -2622,8 +2849,11 @@
       "VerificationLevel": {
         "enum": [
           "AUTO_VERIFIED",
+          "MANUAL_REVIEW",
           "NEEDS_REVIEW",
-          "SELF_DECLARED"
+          "CLAIMED_ONLY",
+          "SELF_DECLARED",
+          "OFFER_RECORDED"
         ],
         "title": "VerificationLevel",
         "type": "string"
@@ -3864,6 +4094,22 @@
           },
           {
             "in": "query",
+            "name": "document_bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentBucket"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Bucket"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -3989,6 +4235,38 @@
                 }
               ],
               "title": "Document Type Hint"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "document_bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/DocumentBucket"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Bucket"
             }
           },
           {

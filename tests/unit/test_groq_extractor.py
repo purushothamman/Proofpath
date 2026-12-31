@@ -17,7 +17,12 @@ from proofpath.adapters.groq_extractor import (
     build_groq_response_schema,
 )
 from proofpath.config import Settings
-from proofpath.contracts.common import CredentialType, ExtractionMethod, MimeType
+from proofpath.contracts.common import (
+    CredentialType,
+    DocumentType,
+    ExtractionMethod,
+    MimeType,
+)
 from proofpath.contracts.extraction import GeminiCredentialExtraction
 from proofpath.ports.extractor import ExtractionContext, PreparedDocument, ProofPathError
 from proofpath.worker.errors import classify, format_last_error
@@ -74,10 +79,14 @@ def test_groq_strict_schema_and_settings_wiring() -> None:
 def test_groq_extractor_success() -> None:
     valid_json = GeminiCredentialExtraction(
         is_supported_document=True,
+        document_type=DocumentType.INTERNSHIP_COMPLETION,
         credential_type=CredentialType.INTERNSHIP_CERTIFICATE,
         title="Software Engineering Intern",
         holder_name="Asha Rao",
         issuer_name="Acme Ltd",
+        issuer_or_company="Acme Ltd",
+        is_third_party_issued=True,
+        internship_metadata=None,
         issue_date="2026-07-31",
         start_date=None,
         end_date=None,

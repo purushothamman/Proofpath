@@ -3,13 +3,14 @@ import type { FormEvent } from "react";
 import { ApiClientError } from "../api/client";
 import type {
   FairnessAuditRow,
+  JobSummary,
   NaacNirfResponse,
   ShortlistResponse,
   SkillGapCell,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 
-type Tab = "shortlists" | "skill-gap" | "fairness" | "naac";
+type Tab = "shortlists" | "review" | "skill-gap" | "fairness" | "naac";
 
 function gapBadge(band: string): string {
   switch (band) {
@@ -51,6 +52,19 @@ export function OfficerConsole() {
   const [academicYear, setAcademicYear] = useState("2026-27");
   const [naacDept, setNaacDept] = useState("ALL");
   const [naacData, setNaacData] = useState<NaacNirfResponse | null>(null);
+
+  // Manual review queue state
+  const [reviewJobs, setReviewJobs] = useState<JobSummary[]>([]);
+
+  async function loadReview() {
+    setError(null);
+    try {
+      const resp = await api.listJobs({ verification_level: "MANUAL_REVIEW", limit: 100 });
+      setReviewJobs(resp.items);
+    } catch (err) {
+      if (err instanceof ApiClientError) setError(`${err.code}: ${err.message}`);
+    }
+  }
 
   async function runShortlistSearch(e: FormEvent) {
     e.preventDefault();
@@ -143,6 +157,7 @@ export function OfficerConsole() {
         {(
           [
             ["shortlists", "Shortlists"],
+            ["review", "Manual Review"],
             ["skill-gap", "Skill-Gap Heatmap"],
             ["fairness", "Fairness Audit"],
             ["naac", "NAAC / NIRF"],
@@ -153,6 +168,7 @@ export function OfficerConsole() {
             type="button"
             onClick={() => {
               setTab(key);
+              if (key === "review") void loadReview();
               if (key === "skill-gap") void loadSkillGap();
               if (key === "fairness") void loadFairness();
               if (key === "naac") void loadNaac();
@@ -306,6 +322,83 @@ export function OfficerConsole() {
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {tab === "review" && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">Internship &amp; Manual Review Queue</h2>
+            <button
+              type="button"
+              onClick={() => void loadReview()}
+              className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium"
+            >
+              Refresh
+            </button>
+          </div>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-4">Student</th>
+                  <th className="py-2 pr-4">File</th>
+                  <th className="py-2 pr-4">Type / Bucket</th>
+                  <th className="py-2 pr-4">Risk Flags</th>
+                  <th className="py-2">Proof</th>
+                </tr>
+              </thead>
+              <tbody>
+                {reviewJobs.map((j) => {
+                  const flags = j.risk_flags ?? [];
+                  return (
+                    <tr key={j.job_id} className="border-b border-slate-100">
+                      <td className="py-2 pr-4 font-medium">
+                        {j.submitted_by.full_name ?? j.submitted_by.user_id}
+                      </td>
+                      <td className="py-2 pr-4">{j.original_filename}</td>
+                      <td className="py-2 pr-4 text-xs">
+                        <div>{j.document_type ?? "—"}</div>
+                        <div className="text-slate-500">{j.document_bucket ?? "—"}</div>
+                      </td>
+                      <td className="py-2 pr-4">
+                        {flags.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {flags.map((flag) => (
+                              <span
+                                key={flag}
+                                className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900"
+                              >
+                                {flag}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-emerald-700">No risk flags</span>
+                        )}
+                      </td>
+                      <td className="py-2">
+                        <button
+                          type="button"
+                          onClick={() => void handlePreview(j.job_id)}
+                          className="text-xs font-medium text-indigo-600 hover:underline"
+                        >
+                          Preview
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {reviewJobs.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-4 text-center text-slate-500">
+                      No submissions awaiting manual review.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

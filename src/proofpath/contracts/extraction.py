@@ -10,6 +10,8 @@ from pydantic import BaseModel, Field, HttpUrl, StringConstraints, model_validat
 from proofpath.contracts.common import (
     Confidence,
     CredentialType,
+    DocumentBucket,
+    DocumentType,
     ExtractionMethod,
     StrictContract,
     VerificationLevel,
@@ -48,17 +50,34 @@ class LlmScore(BaseModel):
     scale_max: float | None
 
 
+class LlmInternshipMetadata(BaseModel):
+    role: str | None
+    duration_text: str | None
+    signatory_or_contact: str | None
+
+
+class InternshipMetadata(StrictContract):
+    role: Annotated[str, StringConstraints(max_length=120)] | None = None
+    duration_text: Annotated[str, StringConstraints(max_length=120)] | None = None
+    signatory_or_contact: Annotated[str, StringConstraints(max_length=200)] | None = None
+
+
 class GeminiCredentialExtraction(BaseModel):
     is_supported_document: bool = Field(
         description=(
-            "True only if this is a certificate, award, transcript, "
-            "course certification or resume belonging to a person."
+            "True only if this is a course certificate, hackathon/competition certificate, "
+            "internship completion letter, resume, or internship offer letter belonging to "
+            "a person."
         )
     )
+    document_type: DocumentType
     credential_type: CredentialType
     title: str | None
     holder_name: str | None
     issuer_name: str | None
+    issuer_or_company: str | None
+    is_third_party_issued: bool
+    internship_metadata: LlmInternshipMetadata | None
     issue_date: str | None = Field(description="YYYY-MM-DD or null")
     start_date: str | None = Field(description="YYYY-MM-DD or null (internships/programs)")
     end_date: str | None = Field(description="YYYY-MM-DD or null")
@@ -141,11 +160,18 @@ class Score(StrictContract):
 class ExtractedCredential(StrictContract):
     extraction_schema_version: Literal["1.0"]
     credential_type: CredentialType
+    document_type: DocumentType | None = None
+    document_bucket: DocumentBucket | None = None
     title: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     holder_name: Annotated[str, StringConstraints(max_length=120)] | None
     holder_name_match: Literal["MATCH", "PARTIAL", "MISMATCH", "UNKNOWN"]
     issuer_name: Annotated[str, StringConstraints(max_length=200)] | None
     issuer_name_normalized: Annotated[str, StringConstraints(max_length=200)] | None
+    issuer_or_company: Annotated[str, StringConstraints(max_length=200)] | None = None
+    is_third_party_issued: bool | None = None
+    internship_metadata: InternshipMetadata | None = None
+    risk_flags: list[str] = Field(default_factory=list)
+    shareable_with_recruiters: bool = False
     issue_date: date | None
     start_date: date | None
     end_date: date | None
@@ -169,11 +195,26 @@ class ExtractedCredential(StrictContract):
             raise ValueError("duplicate normalized skills")
         if len(self.warnings) != len(set(self.warnings)):
             raise ValueError("duplicate warnings")
-        if (
-            self.credential_type == CredentialType.RESUME
-            and self.verification_level != VerificationLevel.SELF_DECLARED
+        if self.credential_type == CredentialType.RESUME and self.verification_level not in (
+            VerificationLevel.SELF_DECLARED,
+            VerificationLevel.CLAIMED_ONLY,
         ):
-            raise ValueError("RESUME must be SELF_DECLARED")
+            raise ValueError("RESUME must be SELF_DECLARED or CLAIMED_ONLY")
+        if self.document_type == DocumentType.RESUME and self.verification_level not in (
+            VerificationLevel.CLAIMED_ONLY,
+            VerificationLevel.SELF_DECLARED,
+        ):
+            raise ValueError("RESUME must be CLAIMED_ONLY or SELF_DECLARED")
+        if (
+            self.document_type == DocumentType.INTERNSHIP_COMPLETION
+            and self.verification_level == VerificationLevel.AUTO_VERIFIED
+        ):
+            raise ValueError("INTERNSHIP_COMPLETION cannot be AUTO_VERIFIED")
+        if self.document_type == DocumentType.INTERNSHIP_OFFER and (
+            self.verification_level != VerificationLevel.OFFER_RECORDED
+            or self.shareable_with_recruiters
+        ):
+            raise ValueError("INTERNSHIP_OFFER must be OFFER_RECORDED and non-shareable")
         if self.verification_level == VerificationLevel.AUTO_VERIFIED and (
             BLOCKING_WARNINGS & set(self.warnings)
         ):

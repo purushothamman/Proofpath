@@ -44,6 +44,7 @@ TERMINAL_STATUSES = frozenset(
         JobStatus.COMPLETED.value,
         JobStatus.DUPLICATE_SKIPPED.value,
         JobStatus.DEAD_LETTER.value,
+        JobStatus.REJECTED.value,
     }
 )
 
@@ -226,6 +227,8 @@ class WorkerConsumer:
         except Exception as exc:
             code, retryable = classify(exc)
             last_err = format_last_error(code, exc)
+            if code == "INVALID_DOCUMENT_TYPE":
+                return await self._handle_rejected_document(claimed, last_err)
             if retryable:
                 return self._handle_transient_failure(
                     claimed,
@@ -553,6 +556,7 @@ class WorkerConsumer:
         credential: Any,
     ) -> bool:
         extracted_json = json.dumps(credential.model_dump(mode="json"))
+        risk_flags_json = json.dumps(list(credential.risk_flags))
         with system_session(self._session_factory, claimed.tenant_id) as session:
             res = cast(
                 CursorResult[Any],
@@ -562,6 +566,10 @@ class WorkerConsumer:
                         "SET status = 'COMPLETED', "
                         "    extracted_data = CAST(:extracted AS jsonb), "
                         "    extraction_schema_version = :schema_ver, "
+                        "    document_type = :doc_type, "
+                        "    document_bucket = :doc_bucket, "
+                        "    risk_flags = CAST(:risk_flags AS jsonb), "
+                        "    shareable_with_recruiters = :shareable, "
                         "    verification_level = :verif_level, "
                         "    extraction_method = :extr_method, "
                         "    llm_model = :llm_model, "
@@ -579,6 +587,14 @@ class WorkerConsumer:
                     {
                         "extracted": extracted_json,
                         "schema_ver": credential.extraction_schema_version,
+                        "doc_type": (
+                            credential.document_type.value if credential.document_type else None
+                        ),
+                        "doc_bucket": (
+                            credential.document_bucket.value if credential.document_bucket else None
+                        ),
+                        "risk_flags": risk_flags_json,
+                        "shareable": bool(credential.shareable_with_recruiters),
                         "verif_level": credential.verification_level.value,
                         "extr_method": credential.extraction_method.value,
                         "llm_model": credential.llm_model,
@@ -604,12 +620,111 @@ class WorkerConsumer:
                 job_id=claimed.job_id,
                 request_id=claimed.request_id,
                 details={
+                    "document_type": (
+                        credential.document_type.value if credential.document_type else None
+                    ),
+                    "document_bucket": (
+                        credential.document_bucket.value if credential.document_bucket else None
+                    ),
                     "verification_level": credential.verification_level.value,
                     "credential_type": credential.credential_type.value,
+                    "shareable_with_recruiters": bool(credential.shareable_with_recruiters),
+                    "risk_flag_count": len(credential.risk_flags),
                     "skill_count": len(credential.skills),
                 },
             )
             return True
+
+    async def _handle_rejected_document(
+        self,
+        claimed: _ClaimedJob,
+        last_error: str,
+    ) -> tuple[int, dict[str, Any]]:
+        """Reject OTHER/unsupported document, delete stored blob immediately, and audit."""
+        blob_deleted = False
+        try:
+            await asyncio.to_thread(self._storage.delete, claimed.raw_object_uri)
+            blob_deleted = True
+        except Exception as exc:
+            logger.warning(
+                "Failed deleting rejected document blob",
+                extra={
+                    "structured": {
+                        "event_code": "REJECTED_BLOB_DELETE_FAILED",
+                        "tenant_id": str(claimed.tenant_id),
+                        "job_id": str(claimed.job_id),
+                        "error": str(exc)[:300],
+                    }
+                },
+            )
+
+        with system_session(self._session_factory, claimed.tenant_id) as session:
+            res = cast(
+                CursorResult[Any],
+                session.execute(
+                    text(
+                        "UPDATE app.jobs "
+                        "SET status = 'REJECTED', "
+                        "    document_type = 'OTHER', "
+                        "    document_bucket = 'REJECTED', "
+                        "    risk_flags = '[]'::jsonb, "
+                        "    shareable_with_recruiters = false, "
+                        "    error_code = 'INVALID_DOCUMENT_TYPE', "
+                        "    error_retryable = false, "
+                        "    last_error = :last_err, "
+                        "    lease_token = NULL, lease_expires_at = NULL, "
+                        "    terminal_at = now() "
+                        "WHERE job_id = CAST(:job_id AS uuid) "
+                        "  AND status = 'PROCESSING' "
+                        "  AND lease_token = CAST(:lease_token AS uuid)"
+                    ),
+                    {
+                        "last_err": last_error[:2000],
+                        "job_id": str(claimed.job_id),
+                        "lease_token": str(claimed.lease_token),
+                    },
+                ),
+            )
+            if res.rowcount == 0:
+                return 200, {"status": "ack", "outcome": "LEASE_LOST"}
+            write_audit_log(
+                session,
+                tenant_id=claimed.tenant_id,
+                actor_user_id=None,
+                actor_role="system",
+                action="JOB_REJECTED",
+                resource_type="job",
+                resource_id=str(claimed.job_id),
+                job_id=claimed.job_id,
+                request_id=claimed.request_id,
+                details={
+                    "document_type": "OTHER",
+                    "document_bucket": "REJECTED",
+                    "error_code": "INVALID_DOCUMENT_TYPE",
+                    "blob_deleted": blob_deleted,
+                },
+            )
+
+        logger.info(
+            "Job rejected by document gatekeeper",
+            extra={
+                "structured": {
+                    "event_code": "JOB_REJECTED",
+                    "tenant_id": str(claimed.tenant_id),
+                    "job_id": str(claimed.job_id),
+                    "error_code": "INVALID_DOCUMENT_TYPE",
+                    "blob_deleted": blob_deleted,
+                }
+            },
+        )
+        exported = export_terminal_event(
+            self._session_factory, self._analytics_sink, claimed.tenant_id, claimed.job_id
+        )
+        return (200 if exported else 503), {
+            "status": "ack" if exported else "nack",
+            "outcome": "REJECTED",
+            "error_code": "INVALID_DOCUMENT_TYPE",
+        }
 
     def _commit_race_duplicate(self, claimed: _ClaimedJob) -> bool:
         """Recover from uq_jobs_completed_sha UniqueViolation by marking DUPLICATE_SKIPPED."""

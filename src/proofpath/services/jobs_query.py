@@ -22,6 +22,8 @@ from proofpath.contracts.api import (
 )
 from proofpath.contracts.common import (
     CredentialType,
+    DocumentBucket,
+    DocumentType,
     JobStatus,
     MimeType,
     Role,
@@ -48,6 +50,10 @@ _STUDENT_ERROR_MESSAGES: dict[str, str] = {
     "NOT_A_SUPPORTED_DOCUMENT": "This doesn't look like a certificate, transcript or resume.",
     "EXTRACTION_VALIDATION_FAILED": "Processing failed. Contact your placement cell.",
     "DELIVERY_ATTEMPTS_EXHAUSTED": "Processing failed after several attempts.",
+    "INVALID_DOCUMENT_TYPE": (
+        "Unsupported or sensitive document type (e.g., ID card, marksheet, or unrelated PDF). "
+        "The uploaded file has been deleted."
+    ),
 }
 
 
@@ -70,7 +76,16 @@ def _status_detail(job: Job, role: Role) -> str:
     if st == JobStatus.PROCESSING:
         return f"Extracting credential details (attempt {job.attempt_count} of 5)."
     if st == JobStatus.COMPLETED:
+        lvl = job.verification_level
+        if lvl == VerificationLevel.MANUAL_REVIEW.value:
+            return "Queued for placement cell manual review."
+        if lvl == VerificationLevel.CLAIMED_ONLY.value:
+            return "Resume recorded under Career Profile (self-declared, not verified)."
+        if lvl == VerificationLevel.OFFER_RECORDED.value:
+            return "Internship offer recorded privately under Placement Records."
         return "Verification completed."
+    if st == JobStatus.REJECTED:
+        return "Rejected: unsupported or sensitive document type. Uploaded file deleted."
     if st == JobStatus.DUPLICATE_SKIPPED:
         if role == Role.STUDENT and job.is_cross_student_duplicate:
             return "Duplicate of a previously verified document."
@@ -103,6 +118,8 @@ def list_jobs(
     statuses: list[JobStatus] | None = None,
     student_id: UUID | None = None,
     document_type_hint: CredentialType | None = None,
+    document_type: DocumentType | None = None,
+    document_bucket: DocumentBucket | None = None,
     verification_level: VerificationLevel | None = None,
     error_code: str | None = None,
     created_from: datetime | None = None,
@@ -125,6 +142,10 @@ def list_jobs(
             stmt = stmt.where(Job.submitted_by == student_id)
         if document_type_hint is not None:
             stmt = stmt.where(Job.document_type_hint == document_type_hint.value)
+        if document_type is not None:
+            stmt = stmt.where(Job.document_type == document_type.value)
+        if document_bucket is not None:
+            stmt = stmt.where(Job.document_bucket == document_bucket.value)
         if verification_level is not None:
             stmt = stmt.where(Job.verification_level == verification_level.value)
         if error_code is not None:
@@ -155,6 +176,10 @@ def list_jobs(
             document_type_hint=(
                 CredentialType(job.document_type_hint) if job.document_type_hint else None
             ),
+            document_type=DocumentType(job.document_type) if job.document_type else None,
+            document_bucket=(DocumentBucket(job.document_bucket) if job.document_bucket else None),
+            risk_flags=[] if principal.role == Role.STUDENT else list(job.risk_flags or []),
+            shareable_with_recruiters=bool(job.shareable_with_recruiters),
             verification_level=(
                 VerificationLevel(job.verification_level) if job.verification_level else None
             ),
@@ -191,6 +216,8 @@ def get_job_detail(
     extracted: ExtractedCredential | None = None
     if job.status == JobStatus.COMPLETED.value and job.extracted_data is not None:
         extracted = ExtractedCredential.model_validate(job.extracted_data, strict=False)
+        if principal.role == Role.STUDENT and extracted.risk_flags:
+            extracted = extracted.model_copy(update={"risk_flags": []})
 
     canonical_id = job.canonical_job_id
     is_cross_student: bool | None = job.is_cross_student_duplicate
@@ -207,6 +234,10 @@ def get_job_detail(
         document_type_hint=(
             CredentialType(job.document_type_hint) if job.document_type_hint else None
         ),
+        document_type=DocumentType(job.document_type) if job.document_type else None,
+        document_bucket=DocumentBucket(job.document_bucket) if job.document_bucket else None,
+        risk_flags=[] if principal.role == Role.STUDENT else list(job.risk_flags or []),
+        shareable_with_recruiters=bool(job.shareable_with_recruiters),
         original_filename=job.original_filename,
         mime_type=MimeType(job.mime_type),
         file_size_bytes=job.file_size_bytes,
@@ -290,6 +321,7 @@ def list_credentials(
     student_id: UUID | None = None,
     verification_level: VerificationLevel | None = None,
     credential_type: CredentialType | None = None,
+    document_bucket: DocumentBucket | None = None,
     limit: int = 50,
     cursor: str | None = None,
 ) -> CredentialListResponse:
@@ -310,6 +342,8 @@ def list_credentials(
             stmt = stmt.where(Job.submitted_by == student_id)
         if verification_level is not None:
             stmt = stmt.where(Job.verification_level == verification_level.value)
+        if document_bucket is not None:
+            stmt = stmt.where(Job.document_bucket == document_bucket.value)
         if credential_type is not None:
             stmt = stmt.where(Job.extracted_data["credential_type"].astext == credential_type.value)
         if cursor is not None:
@@ -335,6 +369,18 @@ def list_credentials(
                 job_id=job.job_id,
                 student=_student_ref(principal.role, user, job.submitted_by),
                 credential_type=cred.credential_type,
+                document_type=(
+                    DocumentType(job.document_type) if job.document_type else cred.document_type
+                ),
+                document_bucket=(
+                    DocumentBucket(job.document_bucket)
+                    if job.document_bucket
+                    else cred.document_bucket
+                ),
+                risk_flags=[]
+                if principal.role == Role.STUDENT
+                else list(job.risk_flags or cred.risk_flags),
+                shareable_with_recruiters=bool(job.shareable_with_recruiters),
                 title=cred.title,
                 issuer_name=cred.issuer_name,
                 issue_date=cred.issue_date,

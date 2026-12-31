@@ -24,7 +24,14 @@ from proofpath.contracts.api import (
     ReplayAcceptedResponse,
     ReplayRequest,
 )
-from proofpath.contracts.common import CredentialType, JobStatus, Role, VerificationLevel
+from proofpath.contracts.common import (
+    CredentialType,
+    DocumentBucket,
+    DocumentType,
+    JobStatus,
+    Role,
+    VerificationLevel,
+)
 from proofpath.services.jobs_query import get_job_detail, issue_preview_url, list_jobs
 from proofpath.services.replay import bulk_replay_jobs, replay_job
 
@@ -36,6 +43,8 @@ def read_jobs(
     status: list[JobStatus] | None = Query(default=None),
     student_id: UUID | None = Query(default=None),
     document_type_hint: CredentialType | None = Query(default=None),
+    document_type: DocumentType | None = Query(default=None),
+    document_bucket: DocumentBucket | None = Query(default=None),
     verification_level: VerificationLevel | None = Query(default=None),
     error_code: str | None = Query(default=None),
     created_from: datetime | None = Query(default=None),
@@ -51,6 +60,8 @@ def read_jobs(
         statuses=status,
         student_id=student_id,
         document_type_hint=document_type_hint,
+        document_type=document_type,
+        document_bucket=document_bucket,
         verification_level=verification_level,
         error_code=error_code,
         created_from=created_from,

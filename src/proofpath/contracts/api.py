@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from proofpath.contracts.common import (
     PLATFORM_MAX_FILE_SIZE_BYTES,
     CredentialType,
+    DocumentBucket,
+    DocumentType,
     Gender,
     JobStatus,
     MimeType,
@@ -115,6 +117,10 @@ class JobDetail(BaseModel):
     status_detail: str
     submitted_by: StudentRef
     document_type_hint: CredentialType | None
+    document_type: DocumentType | None = None
+    document_bucket: DocumentBucket | None = None
+    risk_flags: list[str] = Field(default_factory=list)
+    shareable_with_recruiters: bool = False
     original_filename: str
     mime_type: MimeType
     file_size_bytes: int
@@ -140,6 +146,10 @@ class JobSummary(BaseModel):
     submitted_by: StudentRef
     original_filename: str
     document_type_hint: CredentialType | None
+    document_type: DocumentType | None = None
+    document_bucket: DocumentBucket | None = None
+    risk_flags: list[str] = Field(default_factory=list)
+    shareable_with_recruiters: bool = False
     verification_level: VerificationLevel | None
     error_code: str | None
     error_retryable: bool | None
@@ -169,6 +179,10 @@ class CredentialItem(BaseModel):
     job_id: UUID
     student: StudentRef
     credential_type: CredentialType
+    document_type: DocumentType | None = None
+    document_bucket: DocumentBucket | None = None
+    risk_flags: list[str] = Field(default_factory=list)
+    shareable_with_recruiters: bool = False
     title: str
     issuer_name: str | None
     issue_date: date | None

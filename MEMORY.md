@@ -153,3 +153,29 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
   - **Scenario 5 (Admin & Placement Officer Flows):** `admin@demo-a.edu.in` saw tenant jobs/users/policy/audit logs, received `404` on `demo-college-b` (`kabir_job_id`), replayed the `DEAD_LETTER` job (`202`, `replay_count=1`, worker re-processed), verified `verification_events.jsonl` export, and verified `officer@demo-a.edu.in` analytics access + `403` on `/v1/admin/users`.
   - **Scenario 6 (Frontend Proxy Fallback):** Live Chrome DevTools connection was unavailable (`DevToolsActivePort` missing / remote debugging disabled), so all Student, Admin, and Officer frontend API flows were verified end-to-end through the live Vite proxy (`http://localhost:3000/v1/...`), including a fresh >250-char PDF upload reaching `COMPLETED` / `AUTO_VERIFIED`, alongside `npm run typecheck`, `npm test` (`4 passed`), and `npm run build`.
 - **Quality Gate Status:** `ruff check .`, `ruff format --check .`, `mypy src/proofpath` (65 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (32 passed), and `frontend` (`typecheck`, `test`, `build`) all passed.
+
+---
+
+## 8. Phase 1 (New Product Flow): 3-Bucket Document Gatekeeper & Policy Routing
+
+- **Contracts (`src/proofpath/contracts/`):**
+  - Added `DocumentType` (`COURSE_CERTIFICATE`, `HACKATHON_CERTIFICATE`, `INTERNSHIP_COMPLETION`, `RESUME`, `INTERNSHIP_OFFER`, `OTHER`), `DocumentBucket` (`VERIFIED_CREDENTIAL`, `CAREER_PROFILE`, `PLACEMENT_RECORD`, `REJECTED`), `JobStatus.REJECTED`, and `VerificationLevel.{MANUAL_REVIEW, CLAIMED_ONLY, OFFER_RECORDED}` (keeping legacy `NEEDS_REVIEW` / `SELF_DECLARED` for Neon back-compat).
+  - Extended `GeminiCredentialExtraction` with `document_type`, `issuer_or_company`, `is_third_party_issued`, and `internship_metadata` (`role`, `duration_text`, `signatory_or_contact`); extended `ExtractedCredential` and API models (`JobDetail`, `JobSummary`, `CredentialItem`) with backward-compatible defaults.
+- **Migration (`migrations/versions/0002_document_gatekeeper.py`, applied to Neon `muddy-dew-85349874`):**
+  - Added `document_type`, `document_bucket`, `risk_flags` (`jsonb NOT NULL DEFAULT '[]'`), and `shareable_with_recruiters` (`boolean NOT NULL DEFAULT false`) to `app.jobs` with safe backfill of existing `COMPLETED` rows.
+  - Updated CHECK constraints (`ck_jobs_status`, `ck_jobs_terminal_at`, `ck_jobs_verif_level`, `ck_jobs_document_type`, `ck_jobs_document_bucket`, `ck_jobs_risk_flags`, `ck_audit_action` with `JOB_REJECTED`), `app.jobs_guard()` (`PROCESSING -> REJECTED`), `app.maint_find_stalled_jobs()`, bucket index `ix_jobs_tenant_bucket_created`, and `proofpath_worker` column `UPDATE` grants.
+  - Verified both `proofpath_app` and `proofpath_worker` RLS reads against Neon.
+- **Extractor, Policy Gatekeeper & Worker:**
+  - Added prompt `src/proofpath/worker/prompts/extract_credential_v2.md`, updated `PROMPT_VERSION = "extract_credential_v2"` in `gemini_extractor.py`, stripped `"default"` keys in `groq_extractor.py::_enforce_strict_schema()`, and added deterministic triggers for all 6 types in `fake_extractor.py`.
+  - Added `src/proofpath/worker/policy_gatekeeper.py`:
+    - `COURSE_CERTIFICATE` / `HACKATHON_CERTIFICATE` -> `VERIFIED_CREDENTIAL` (`AUTO_VERIFIED` when third-party & no blocking warnings, else `MANUAL_REVIEW`).
+    - `INTERNSHIP_COMPLETION` -> `VERIFIED_CREDENTIAL`, **always `MANUAL_REVIEW`**, `shareable_with_recruiters=false`, deterministic `risk_flags` (`MISSING_COMPANY_NAME`, `MISSING_DURATION_OR_DATES`, `MISSING_SIGNATORY_OR_CONTACT`, `MISSING_ROLE_TITLE`, `PERSONAL_EMAIL_DOMAIN`, `NOT_THIRD_PARTY_ISSUED`, `HOLDER_NAME_*`).
+    - `RESUME` -> `CAREER_PROFILE` (`CLAIMED_ONLY`, claimed skills stored separately, non-shareable).
+    - `INTERNSHIP_OFFER` -> `PLACEMENT_RECORD` (`OFFER_RECORDED`, `shareable_with_recruiters=false`, `skills=[]`).
+    - `OTHER` / unsupported -> `REJECTED` (`INVALID_DOCUMENT_TYPE`), immediate blob deletion via `storage.delete()`, `JOB_REJECTED` audit log, no DLQ publish.
+- **API & Frontend:**
+  - Exposed `document_type`, `document_bucket`, `risk_flags` (redacted to `[]` for `Role.STUDENT`, including inside `extracted_data`), and `shareable_with_recruiters`, plus optional `document_type` / `document_bucket` query filters on `/v1/jobs` and `/v1/credentials`.
+  - Updated `StudentPortal.tsx` into 3 bucket tabs (**Verified Credentials**, **Career Profile (Resume)**, **Placement Records (Offers)**) plus rejection feedback banner showing deleted files.
+  - Added **Manual Review** tab with highlighted `risk_flags` pills to both `AdminConsole.tsx` and `OfficerConsole.tsx`.
+- **Live E2E Verification (Neon + Live Groq `openai/gpt-oss-20b`):**
+  - All 5 live uploads passed on the first run: `COURSE_CERTIFICATE` (`AUTO_VERIFIED`), `INTERNSHIP_COMPLETION` (`MANUAL_REVIEW`, `["MISSING_DURATION_OR_DATES", "PERSONAL_EMAIL_DOMAIN"]` visible to admin only), `RESUME` (`CAREER_PROFILE` / `CLAIMED_ONLY`, 7 claimed skills), `INTERNSHIP_OFFER` (`PLACEMENT_RECORD` / `OFFER_RECORDED`, 0 skills), and Aadhaar-like `OTHER` (`REJECTED`, `INVALID_DOCUMENT_TYPE`, blob deleted, `JOB_REJECTED` audited).

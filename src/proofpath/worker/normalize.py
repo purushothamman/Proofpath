@@ -12,12 +12,12 @@ from zoneinfo import ZoneInfo
 
 from pydantic import HttpUrl, TypeAdapter, ValidationError
 
-from proofpath.contracts.common import CredentialType, VerificationLevel
+from proofpath.contracts.common import CredentialType, DocumentType
 from proofpath.contracts.extraction import (
-    BLOCKING_WARNINGS,
     ExtractedCredential,
     ExtractionWarning,
     GeminiCredentialExtraction,
+    InternshipMetadata,
     Score,
     SkillEvidence,
 )
@@ -27,6 +27,10 @@ from proofpath.ports.extractor import (
     ExtractionResult,
     PreparedDocument,
     ProofPathError,
+)
+from proofpath.worker.policy_gatekeeper import (
+    DOCUMENT_TYPE_TO_CREDENTIAL_TYPE,
+    evaluate_document_policy,
 )
 
 _IST = ZoneInfo("Asia/Kolkata")
@@ -157,14 +161,21 @@ def build_credential(
         if not _is_valid_confidence(llm_skill.confidence):
             raise ProofPathError("LLM_OUTPUT_INVALID", "skill confidence outside [0, 1].")
 
-    # V2: supported document gate
-    if not raw.is_supported_document:
-        raise ProofPathError("NOT_A_SUPPORTED_DOCUMENT", "Document is not a supported credential.")
+    # V2: unsupported / OTHER document gate (immediate rejection & blob deletion in worker)
+    if not raw.is_supported_document or raw.document_type == DocumentType.OTHER:
+        raise ProofPathError(
+            "INVALID_DOCUMENT_TYPE",
+            "Document classified as OTHER or unsupported and rejected.",
+        )
+
+    effective_cred_type = DOCUMENT_TYPE_TO_CREDENTIAL_TYPE.get(
+        raw.document_type, raw.credential_type
+    )
 
     # V3: title fallback
     raw_title = (raw.title or "").strip()
     if not raw_title:
-        title = _TYPE_LABELS[raw.credential_type]
+        title = _TYPE_LABELS.get(effective_cred_type, "Credential")
         _add_warning(warnings, ExtractionWarning.TITLE_INFERRED)
     else:
         title = raw_title[:200]
@@ -244,12 +255,12 @@ def build_credential(
         sorted_skills = sorted_skills[:30]
         _add_warning(warnings, ExtractionWarning.SKILLS_TRUNCATED)
 
-    # V10: issuer normalization
-    raw_issuer = (raw.issuer_name or "").strip()
+    # V10: issuer normalization (reconcile issuer_or_company and issuer_name)
+    raw_issuer = (raw.issuer_or_company or raw.issuer_name or "").strip()
     if not raw_issuer:
         issuer_name: str | None = None
         issuer_norm: str | None = None
-        if raw.credential_type != CredentialType.RESUME:
+        if raw.document_type not in (DocumentType.RESUME, DocumentType.OTHER):
             _add_warning(warnings, ExtractionWarning.ISSUER_MISSING)
     else:
         issuer_name = raw_issuer[:200]
@@ -276,7 +287,11 @@ def build_credential(
             _add_warning(warnings, ExtractionWarning.INVALID_URL_DROPPED)
 
     # V14: document_type_hint mismatch (non-blocking)
-    if context.document_type_hint is not None and context.document_type_hint != raw.credential_type:
+    if (
+        context.document_type_hint is not None
+        and context.document_type_hint != effective_cred_type
+        and raw.document_type != DocumentType.INTERNSHIP_OFFER
+    ):
         _add_warning(warnings, ExtractionWarning.TYPE_HINT_MISMATCH)
 
     # V15: overall confidence threshold
@@ -287,13 +302,28 @@ def build_credential(
     if doc.text_truncated:
         _add_warning(warnings, ExtractionWarning.TEXT_TRUNCATED)
 
-    # V17: verification level
-    if raw.credential_type == CredentialType.RESUME:
-        verification_level = VerificationLevel.SELF_DECLARED
-    elif not (BLOCKING_WARNINGS & set(warnings)):
-        verification_level = VerificationLevel.AUTO_VERIFIED
-    else:
-        verification_level = VerificationLevel.NEEDS_REVIEW
+    # V17: 3-bucket gatekeeper policy routing
+    decision = evaluate_document_policy(
+        raw,
+        doc_text=doc.extracted_text,
+        warnings=warnings,
+        holder_match=holder_match,
+    )
+    if decision.rejected or decision.verification_level is None:
+        raise ProofPathError(
+            "INVALID_DOCUMENT_TYPE",
+            "Document classified as OTHER or unsupported and rejected.",
+        )
+
+    final_skills = sorted_skills if decision.keep_skills else []
+    internship_meta: InternshipMetadata | None = None
+    if raw.internship_metadata is not None:
+        internship_meta = InternshipMetadata(
+            role=(raw.internship_metadata.role or "").strip()[:120] or None,
+            duration_text=(raw.internship_metadata.duration_text or "").strip()[:120] or None,
+            signatory_or_contact=(raw.internship_metadata.signatory_or_contact or "").strip()[:200]
+            or None,
+        )
 
     cred_id = (raw.credential_identifier or "").strip()[:100] or None
 
@@ -301,22 +331,29 @@ def build_credential(
     try:
         return ExtractedCredential(
             extraction_schema_version="1.0",
-            credential_type=raw.credential_type,
+            credential_type=effective_cred_type,
+            document_type=decision.document_type,
+            document_bucket=decision.document_bucket,
             title=title,
             holder_name=raw_holder,
             holder_name_match=holder_match,
             issuer_name=issuer_name,
             issuer_name_normalized=issuer_norm,
+            issuer_or_company=issuer_name,
+            is_third_party_issued=bool(raw.is_third_party_issued),
+            internship_metadata=internship_meta,
+            risk_flags=list(decision.risk_flags),
+            shareable_with_recruiters=decision.shareable_with_recruiters,
             issue_date=issue_date,
             start_date=start_date,
             end_date=end_date,
             expiry_date=expiry_date,
             credential_identifier=cred_id,
             verification_url=verification_url,
-            skills=sorted_skills,
+            skills=final_skills,
             scores=scores,
             overall_confidence=float(raw.overall_confidence),
-            verification_level=verification_level,
+            verification_level=decision.verification_level,
             warnings=warnings,
             extraction_method=doc.extraction_method,
             llm_model=result.llm_model[:100],

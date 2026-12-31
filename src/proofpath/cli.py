@@ -277,6 +277,30 @@ def cmd_seed_demo(_args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_showcase(_args: argparse.Namespace) -> int:
+    """Idempotently seed rich showcase data for local UI demos without breaking seed-demo."""
+    from proofpath.showcase_seed import seed_showcase
+
+    settings = get_settings()
+    summary = seed_showcase(
+        _owner_database_url(),
+        local_blob_dir=settings.local_blob_dir,
+        local_analytics_dir=settings.local_analytics_dir,
+    )
+    ins = summary["inserted"]
+    tot = summary["totals"]
+    print("seed-showcase completed (password for all demo users: DemoPassw0rd!2026)")
+    print(f"{'Entity':<16} {'Inserted':>10} {'Total':>10}")
+    print("-" * 38)
+    for k in ("users", "jobs", "assessments", "share_links"):
+        print(f"{k:<16} {ins[k]:>10} {tot[k]:>10}")
+    print(f"{'jsonl_events':<16} {ins['jsonl_events']:>10} {'—':>10}")
+    print(f"{'audit_logs':<16} {'(append)':>10} {tot['audit_logs']:>10}")
+    print(f"Asha verify URL : {summary['asha_verify_url']}")
+    print(f"Rohan verify URL: {summary['rohan_verify_url']}")
+    return 0
+
+
 def cmd_pubsub_init(_args: argparse.Namespace) -> int:
     """Create Pub/Sub topics and subscriptions in local emulator (idempotent, §1.10)."""
     import google.cloud.pubsub_v1 as pubsub_v1
@@ -449,6 +473,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p_seed = sub.add_parser("seed-demo", help="Seed demo-college-a and demo-college-b")
     p_seed.set_defaults(func=cmd_seed_demo)
+
+    p_show = sub.add_parser(
+        "seed-showcase",
+        help="Idempotently seed showcase credentials, assessments, and share links",
+    )
+    p_show.set_defaults(func=cmd_seed_showcase)
 
     p_ps = sub.add_parser("pubsub-init", help="Create topics and subscriptions in Pub/Sub emulator")
     p_ps.set_defaults(func=cmd_pubsub_init)

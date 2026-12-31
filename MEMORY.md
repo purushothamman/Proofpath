@@ -214,3 +214,12 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
   - Added standalone unauthenticated `PublicVerifyView.tsx` mounted on `/verify/:token` in `App.tsx` (no login redirect, clean revoked/404 state).
 - **Live E2E Verification (Neon):**
   - Asha generated a link; unauthenticated `GET /v1/public/verify/{token}` returned `200` (`credentials=7`, `resume_gap=13`, `view_count=1`, zero private leaks); `vikram` & `kabir` could not view or revoke it; rotate invalidated old token (`404`); revoke immediately returned `404`; audit trail verified (`SHARE_LINK_CREATED`, `PUBLIC_VERIFY_VIEWED`, `SHARE_LINK_REVOKED`).
+
+---
+
+## 11. Idempotent Showcase Seeder (`python -m proofpath.cli seed-showcase`)
+
+- Added `src/proofpath/showcase_seed.py` and wired `seed-showcase` in `src/proofpath/cli.py` (leaving `seed-demo` untouched and never deleting/truncating `app.audit_logs`).
+- Seeds deterministic multi-tenant demo users (`rohan`, `meera`, `arjun`, `sneha` in `demo-college-a`; `priya` in `demo-college-b`), 22 jobs across all 4 buckets (`COURSE_CERTIFICATE`, `HACKATHON_CERTIFICATE`, `INTERNSHIP_COMPLETION` with `risk_flags`, `RESUME`, `INTERNSHIP_OFFER`, `REJECTED` without blob, and retryable `DEAD_LETTER`), real lightweight PDFs in `var/blobs`, 8 completed assessments (weak skills on `IAM`, `Cloud Networking`, `System Design`; 2 `FLAGGED`), active share links for Asha & Rohan, and idempotent JSONL appends.
+- Leaves Asha's `PostgreSQL & Backend Engineering` cert unassessed as the live demo hook for **"Verify Skill (AI Test)"**.
+- Verified double-run idempotency against Neon (`Run 2`: `0` rows inserted across users, jobs, assessments, share links, and JSONL events) and verified `proofpath_app` RLS isolation + zero private leaks on Asha's public verify payload.

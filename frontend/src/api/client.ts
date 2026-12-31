@@ -19,7 +19,10 @@ import type {
   NaacNirfResponse,
   PolicyResponse,
   PreviewUrlResponse,
+  PublicVerifyProfileResponse,
   ReplayAcceptedResponse,
+  ShareLinkResponse,
+  ShareLinkUpsertRequest,
   ShortlistResponse,
   SkillGapResponse,
   StudentSkillProfileResponse,
@@ -161,11 +164,24 @@ export interface ApiClient {
   listAssessments(): Promise<AssessmentListResponse>;
   getAssessmentSummary(): Promise<AssessmentAnalyticsSummaryResponse>;
   getMySkillProfile(): Promise<StudentSkillProfileResponse>;
+  getMyShareLink(): Promise<ShareLinkResponse | null>;
+  upsertMyShareLink(payload: ShareLinkUpsertRequest): Promise<ShareLinkResponse>;
+  revokeMyShareLink(): Promise<void>;
 }
 
 const API_BASE = (
   (import.meta as unknown as { env?: { VITE_API_BASE_URL?: string } }).env?.VITE_API_BASE_URL ?? ""
 ).replace(/\/+$/, "");
+
+export async function fetchPublicVerifyProfile(
+  shareToken: string,
+): Promise<PublicVerifyProfileResponse> {
+  const resp = await fetch(`${API_BASE}/v1/public/verify/${encodeURIComponent(shareToken)}`);
+  if (!resp.ok) {
+    throw await parseError(resp);
+  }
+  return (await resp.json()) as PublicVerifyProfileResponse;
+}
 
 export function createApiClient(
   getToken: () => string | null,
@@ -342,6 +358,19 @@ export function createApiClient(
     },
     getMySkillProfile() {
       return requestJson<StudentSkillProfileResponse>("/v1/students/me/skill-profile");
+    },
+    getMyShareLink() {
+      return requestJson<ShareLinkResponse | null>("/v1/students/me/share-link");
+    },
+    upsertMyShareLink(payload) {
+      return requestJson<ShareLinkResponse>("/v1/students/me/share-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    async revokeMyShareLink() {
+      await request("/v1/students/me/share-link", { method: "DELETE" });
     },
   };
 }

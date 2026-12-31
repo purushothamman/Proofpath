@@ -65,6 +65,13 @@ from proofpath.contracts.extraction import (
     SkillEvidence,
 )
 from proofpath.contracts.policy import TenantPolicy, compute_policy_overrides, resolve_tenant_policy
+from proofpath.contracts.sharing import (
+    PublicSkillGapItem,
+    PublicVerifiedCredentialItem,
+    PublicVerifyProfileResponse,
+    ShareLinkResponse,
+    ShareLinkUpsertRequest,
+)
 
 __all__ = [
     "AssessmentAnalyticsSummaryResponse",
@@ -105,12 +112,17 @@ __all__ = [
     "ProgramType",
     "PubSubMessage",
     "PubSubPushEnvelope",
+    "PublicSkillGapItem",
+    "PublicVerifiedCredentialItem",
+    "PublicVerifyProfileResponse",
     "QuestionDifficulty",
     "QuestionPoolRole",
     "RequestId",
     "Role",
     "Score",
     "Sha256Hex",
+    "ShareLinkResponse",
+    "ShareLinkUpsertRequest",
     "SkillEvidence",
     "SkillGapProfileItem",
     "SkillProficiencyItem",

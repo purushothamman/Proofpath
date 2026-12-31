@@ -2327,6 +2327,159 @@
         "title": "ProgramType",
         "type": "string"
       },
+      "PublicSkillGapItem": {
+        "properties": {
+          "assessed_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed Proficiency"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/SkillVerdict"
+          }
+        },
+        "required": [
+          "skill",
+          "verdict"
+        ],
+        "title": "PublicSkillGapItem",
+        "type": "object"
+      },
+      "PublicVerifiedCredentialItem": {
+        "description": "Sanitized public credential \u2014 zero emails, UUIDs, risk flags, or raw blob URLs.",
+        "properties": {
+          "assessed_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed Proficiency"
+          },
+          "assessment_integrity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IntegrityStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certificate_status": {
+            "title": "Certificate Status",
+            "type": "string"
+          },
+          "document_type": {
+            "$ref": "#/components/schemas/DocumentType"
+          },
+          "file_sha256": {
+            "title": "File Sha256",
+            "type": "string"
+          },
+          "issue_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Date"
+          },
+          "issuer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Name"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "document_type",
+          "certificate_status",
+          "file_sha256"
+        ],
+        "title": "PublicVerifiedCredentialItem",
+        "type": "object"
+      },
+      "PublicVerifyProfileResponse": {
+        "description": "Public unauthenticated payload for /verify/:token (strictly minimized).",
+        "properties": {
+          "candidate_name": {
+            "title": "Candidate Name",
+            "type": "string"
+          },
+          "college_name": {
+            "title": "College Name",
+            "type": "string"
+          },
+          "credentials": {
+            "items": {
+              "$ref": "#/components/schemas/PublicVerifiedCredentialItem"
+            },
+            "title": "Credentials",
+            "type": "array"
+          },
+          "resume_gap": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PublicSkillGapItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Gap"
+          },
+          "verified_as_of": {
+            "format": "date-time",
+            "title": "Verified As Of",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_name",
+          "college_name",
+          "verified_as_of"
+        ],
+        "title": "PublicVerifyProfileResponse",
+        "type": "object"
+      },
       "QuestionDifficulty": {
         "enum": [
           "EASY",
@@ -2456,6 +2609,57 @@
           "value_text"
         ],
         "title": "Score",
+        "type": "object"
+      },
+      "ShareLinkResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "include_resume_gap": {
+            "title": "Include Resume Gap",
+            "type": "boolean"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "share_token": {
+            "title": "Share Token",
+            "type": "string"
+          },
+          "view_count": {
+            "title": "View Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "share_token",
+          "is_active",
+          "include_resume_gap",
+          "view_count",
+          "created_at"
+        ],
+        "title": "ShareLinkResponse",
+        "type": "object"
+      },
+      "ShareLinkUpsertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "include_resume_gap": {
+            "default": true,
+            "title": "Include Resume Gap",
+            "type": "boolean"
+          },
+          "rotate": {
+            "default": false,
+            "title": "Rotate",
+            "type": "boolean"
+          }
+        },
+        "title": "ShareLinkUpsertRequest",
         "type": "object"
       },
       "ShortlistResponse": {
@@ -5711,6 +5915,202 @@
         "summary": "Read Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/public/verify/{share_token}": {
+      "get": {
+        "operationId": "read_public_verify_profile_v1_public_verify__share_token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_token",
+            "required": true,
+            "schema": {
+              "title": "Share Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicVerifyProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Public Verify Profile",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/v1/students/me/share-link": {
+      "delete": {
+        "operationId": "delete_my_share_link_v1_students_me_share_link_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete My Share Link",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "get": {
+        "operationId": "read_my_share_link_v1_students_me_share_link_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ShareLinkResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read My Share Link V1 Students Me Share Link Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read My Share Link",
+        "tags": [
+          "sharing"
+        ]
+      },
+      "post": {
+        "operationId": "create_or_update_my_share_link_v1_students_me_share_link_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareLinkUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Or Update My Share Link",
+        "tags": [
+          "sharing"
         ]
       }
     },

@@ -923,4 +923,115 @@ describe("ProofPath React UI", () => {
     expect(screen.getByText("FLAGGED")).toBeInTheDocument();
     expect(screen.getByText(/SQL: 40%/)).toBeInTheDocument();
   });
+
+  it("manages recruiter share link in StudentPortal and renders public /verify/:token without login", async () => {
+    const origPath = window.location.pathname;
+    let activeLink: {
+      share_token: string;
+      is_active: boolean;
+      include_resume_gap: boolean;
+      view_count: number;
+      created_at: string;
+    } | null = null;
+
+    const fetchMock = makeFetchMock((url, init) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-stu",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u1", tenant_id: "t1", role: "student", full_name: "Asha Rao" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u1",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "student",
+          full_name: "Asha Rao",
+          email: "asha@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url === "/v1/students/me/share-link" && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        activeLink = {
+          share_token: body.rotate ? "tok_rotated_1234567890" : "tok_initial_1234567890",
+          is_active: true,
+          include_resume_gap: Boolean(body.include_resume_gap),
+          view_count: 2,
+          created_at: "2026-12-31T10:00:00Z",
+        };
+        return jsonResponse(activeLink);
+      }
+      if (url === "/v1/students/me/share-link" && init?.method === "DELETE") {
+        activeLink = null;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/v1/students/me/share-link") {
+        return jsonResponse(activeLink);
+      }
+      if (url.startsWith("/v1/jobs") || url.startsWith("/v1/credentials")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      if (url === "/v1/public/verify/tok_public_valid_123456") {
+        return jsonResponse({
+          candidate_name: "Asha Rao",
+          college_name: "Demo Institute A",
+          verified_as_of: "2026-12-31T10:00:00Z",
+          credentials: [
+            {
+              title: "NPTEL Python",
+              document_type: "COURSE_CERTIFICATE",
+              issuer_name: "NPTEL",
+              issue_date: "2026-02-15",
+              certificate_status: "AUTO_VERIFIED",
+              skills: ["Python"],
+              file_sha256: "a".repeat(64),
+              assessed_proficiency: 85,
+              assessment_integrity: "CLEAN",
+            },
+          ],
+          resume_gap: [
+            { skill: "Python", verdict: "PROVEN", assessed_proficiency: 85 },
+          ],
+        });
+      }
+      if (url === "/v1/public/verify/tok_public_revoked_123456") {
+        return jsonResponse(
+          { error: { code: "NOT_FOUND", message: "Revoked", request_id: "r1", details: {} } },
+          404,
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1. Authenticated Student Portal share-link lifecycle
+    render(<App />);
+    await loginAs("asha@demo-a.edu.in");
+    await screen.findByText("Recruiter Verification Link");
+    fireEvent.click(screen.getByRole("button", { name: "Generate Verification Link" }));
+    await screen.findByDisplayValue(/\/verify\/tok_initial_1234567890/);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke Link" }));
+    await screen.findByRole("button", { name: "Generate Verification Link" });
+    cleanup();
+
+    // 2. Public unauthenticated /verify/:token (valid)
+    window.history.pushState({}, "", "/verify/tok_public_valid_123456");
+    render(<App />);
+    await screen.findByText("Verified by ProofPath");
+    expect(screen.getByText("Asha Rao")).toBeInTheDocument();
+    expect(screen.getByText("Assessed: 85%")).toBeInTheDocument();
+    expect(screen.getByText("PROVEN")).toBeInTheDocument();
+    cleanup();
+
+    // 3. Public unauthenticated /verify/:token (revoked 404)
+    window.history.pushState({}, "", "/verify/tok_public_revoked_123456");
+    render(<App />);
+    await screen.findByText("Verification Link Unavailable");
+    window.history.pushState({}, "", origPath);
+  });
 });

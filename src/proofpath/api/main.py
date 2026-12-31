@@ -35,6 +35,7 @@ from proofpath.api.routers import (
     credentials,
     dev_blobs,
     jobs,
+    sharing,
     submissions,
 )
 from proofpath.config import Settings, get_settings
@@ -206,6 +207,7 @@ def create_app(
     app.include_router(jobs.router)
     app.include_router(credentials.router)
     app.include_router(assessments.router)
+    app.include_router(sharing.router)
     app.include_router(analytics.router)
     app.include_router(admin.router)
     if cfg.environment == "local":

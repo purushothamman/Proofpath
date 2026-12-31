@@ -561,3 +561,44 @@ export interface StudentSkillProfileResponse {
   unverified_claim_count: number;
   items: SkillGapProfileItem[];
 }
+
+// --- Phase 3A: Public Recruiter Verify Link ---
+
+export interface ShareLinkUpsertRequest {
+  include_resume_gap: boolean;
+  rotate?: boolean;
+}
+
+export interface ShareLinkResponse {
+  share_token: string;
+  is_active: boolean;
+  include_resume_gap: boolean;
+  view_count: number;
+  created_at: string;
+}
+
+export interface PublicVerifiedCredentialItem {
+  title: string;
+  document_type: DocumentType;
+  issuer_name: string | null;
+  issue_date: string | null;
+  certificate_status: string;
+  skills: string[];
+  file_sha256: string;
+  assessed_proficiency: number | null;
+  assessment_integrity: IntegrityStatus | null;
+}
+
+export interface PublicSkillGapItem {
+  skill: string;
+  verdict: SkillVerdict;
+  assessed_proficiency: number | null;
+}
+
+export interface PublicVerifyProfileResponse {
+  candidate_name: string;
+  college_name: string;
+  verified_as_of: string;
+  credentials: PublicVerifiedCredentialItem[];
+  resume_gap: PublicSkillGapItem[] | null;
+}

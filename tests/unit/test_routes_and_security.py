@@ -22,6 +22,7 @@ def test_every_protected_v1_route_declares_require_roles() -> None:
     exempt = {
         ("/v1/auth/token", "POST"),
         ("/v1/dev/blobs/{key:path}", "GET"),
+        ("/v1/public/verify/{share_token}", "GET"),
     }
     for route in app.routes:
         if not isinstance(route, APIRoute) or not route.path.startswith("/v1"):

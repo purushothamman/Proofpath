@@ -196,3 +196,21 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
   - Built `frontend/src/views/AssessmentModal.tsx` (countdown timer 60s/120s, progress `X / 5`, difficulty pill, `visibilitychange` tab-switch & paste counters, final proficiency dashboard) and integrated **"Verify Skill (AI Test)"**, separate Certificate vs. Assessed badges, and **Resume vs. Proof Gap Check** (`PROVEN`, `VERIFIED_UNASSESSED`, `NEEDS_PRACTICE`, `UNVERIFIED_CLAIM`) into `StudentPortal.tsx`, plus **Skill Readiness** tabs in `AdminConsole.tsx` and `OfficerConsole.tsx`.
 - **Live E2E Verification (Neon + Live Groq `openai/gpt-oss-20b`):**
   - Resume eligibility gate returned `422`; live 5-question assessment completed (`c2cd07df-a4bb-414e-b7db-f9f96f2ff8d9`, adaptive path `["MEDIUM", "EASY", "MEDIUM"]`, `overall_proficiency=62`, `integrity_status="CLEAN"`); `GET /v1/students/me/skill-profile` returned `total=13` (`proven=1`, `needs_practice=1`, `verified_unassessed=9`, `unverified_claim=2`); `vikram`, `kabir`, and `admin@demo-b` all received `404` on Asha's assessment.
+
+---
+
+## 10. Phase 3A: Public Recruiter Verify Link (`/verify/:token`)
+
+- **Migration (`migrations/versions/0004_public_share_links.py`, applied to Neon `muddy-dew-85349874`):**
+  - Created `app.public_share_links` with `ENABLE` + `FORCE ROW LEVEL SECURITY`, partial unique active-link index per `(tenant_id, student_id)`, and `SHARE_LINK_CREATED`, `SHARE_LINK_REVOKED`, `PUBLIC_VERIFY_VIEWED` audit actions (`resource_type='share_link'`).
+  - Added narrow `SECURITY DEFINER` function `app.public_lookup_share_link(token, request_id, ip, user_agent)` (`SET search_path = app, pg_temp`) that verifies active token/tenant/student, increments `view_count`, writes `PUBLIC_VERIFY_VIEWED`, and returns strictly `(tenant_id, student_id, include_resume_gap, student_name, college_name)`.
+- **Contracts, Service & API:**
+  - Added `src/proofpath/contracts/sharing.py`, `src/proofpath/services/sharing.py`, and `src/proofpath/api/routers/sharing.py`:
+    - Authenticated student routes: `GET /v1/students/me/share-link`, `POST /v1/students/me/share-link` (create/update/rotate), `DELETE /v1/students/me/share-link` (immediate revoke).
+    - Public unauthenticated route: `GET /v1/public/verify/{share_token}` (`404` on invalid/revoked).
+  - Strictly minimized payload: exposes only shareable `VERIFIED_CREDENTIAL` items (`AUTO_VERIFIED`/`MANUALLY_VERIFIED`), separate AI proficiency + integrity status, SHA-256 hash, and optional `resume_gap`. Zero email, zero UUIDs, zero `PLACEMENT_RECORD` / `MANUAL_REVIEW` / `REJECTED` / `risk_flags` / blob URLs.
+- **Frontend:**
+  - Added **Recruiter Verification Link** card in `StudentPortal.tsx` (generate, copy URL, view count, toggle Resume Claim-vs-Proof table, rotate token, revoke).
+  - Added standalone unauthenticated `PublicVerifyView.tsx` mounted on `/verify/:token` in `App.tsx` (no login redirect, clean revoked/404 state).
+- **Live E2E Verification (Neon):**
+  - Asha generated a link; unauthenticated `GET /v1/public/verify/{token}` returned `200` (`credentials=7`, `resume_gap=13`, `view_count=1`, zero private leaks); `vikram` & `kabir` could not view or revoke it; rotate invalidated old token (`404`); revoke immediately returned `404`; audit trail verified (`SHARE_LINK_CREATED`, `PUBLIC_VERIFY_VIEWED`, `SHARE_LINK_REVOKED`).

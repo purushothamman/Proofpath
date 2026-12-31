@@ -224,3 +224,24 @@ class AssessmentQuestion(Base):
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     time_spent_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PublicShareLink(Base):
+    __tablename__ = "public_share_links"
+    __table_args__ = {"schema": "app"}
+
+    share_link_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=FetchedValue()
+    )
+    tenant_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    student_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    share_token: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=FetchedValue())
+    include_resume_gap: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=FetchedValue()
+    )
+    view_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=FetchedValue())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=FetchedValue()
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

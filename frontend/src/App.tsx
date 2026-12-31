@@ -2,6 +2,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import { AdminConsole } from "./views/AdminConsole";
 import { LoginView } from "./views/LoginView";
 import { OfficerConsole } from "./views/OfficerConsole";
+import { PublicVerifyView } from "./views/PublicVerifyView";
 import { StudentPortal } from "./views/StudentPortal";
 
 function Shell() {
@@ -41,6 +42,10 @@ function Shell() {
 }
 
 export function App() {
+  const verifyMatch = /^\/verify\/([A-Za-z0-9_-]+)\/?$/.exec(window.location.pathname);
+  if (verifyMatch) {
+    return <PublicVerifyView shareToken={verifyMatch[1]} />;
+  }
   return (
     <AuthProvider>
       <Shell />

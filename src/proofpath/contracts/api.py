@@ -357,6 +357,22 @@ class BulkReplayResponse(BaseModel):
     results: list[BulkReplayItemResult]
 
 
+class ManualReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: Literal["APPROVE", "REJECT"]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
+
+
+class ManualReviewResponse(BaseModel):
+    job_id: UUID
+    status: JobStatus
+    verification_level: VerificationLevel | None
+    shareable_with_recruiters: bool
+    decision: Literal["APPROVE", "REJECT"]
+    note: str | None = None
+
+
 class MatchedSkillView(BaseModel):
     skill: str
     evidence_count: int

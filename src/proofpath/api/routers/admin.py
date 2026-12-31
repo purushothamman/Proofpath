@@ -19,6 +19,8 @@ from proofpath.contracts.api import (
     AdminCreateUserRequest,
     AdminPatchUserRequest,
     AuditLogListResponse,
+    ManualReviewRequest,
+    ManualReviewResponse,
     PolicyResponse,
     UserAdminView,
     UserListResponse,
@@ -33,6 +35,7 @@ from proofpath.services.admin import (
     patch_user,
     update_policy,
 )
+from proofpath.services.jobs_query import review_manual_job
 
 router = APIRouter(prefix="/v1/admin", tags=["admin"])
 
@@ -145,4 +148,24 @@ def admin_list_audit_logs(
         to_ts=to_ts,
         limit=limit,
         cursor=cursor,
+    )
+
+
+@router.post("/jobs/{job_id}/review", response_model=ManualReviewResponse)
+def admin_review_manual_job(
+    job_id: UUID,
+    body: ManualReviewRequest,
+    request: Request,
+    principal: Principal = Depends(require_roles(Role.ADMIN, Role.PLACEMENT_OFFICER)),
+    container: AppContainer = Depends(get_container),
+) -> ManualReviewResponse:
+    return review_manual_job(
+        container.session_factory,
+        principal,
+        job_id=job_id,
+        decision=body.decision,
+        note=body.note,
+        request_id=get_request_id(request),
+        ip_address=get_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
     )

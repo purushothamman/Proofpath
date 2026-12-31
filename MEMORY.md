@@ -223,3 +223,39 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
 - Seeds deterministic multi-tenant demo users (`rohan`, `meera`, `arjun`, `sneha` in `demo-college-a`; `priya` in `demo-college-b`), 22 jobs across all 4 buckets (`COURSE_CERTIFICATE`, `HACKATHON_CERTIFICATE`, `INTERNSHIP_COMPLETION` with `risk_flags`, `RESUME`, `INTERNSHIP_OFFER`, `REJECTED` without blob, and retryable `DEAD_LETTER`), real lightweight PDFs in `var/blobs`, 8 completed assessments (weak skills on `IAM`, `Cloud Networking`, `System Design`; 2 `FLAGGED`), active share links for Asha & Rohan, and idempotent JSONL appends.
 - Leaves Asha's `PostgreSQL & Backend Engineering` cert unassessed as the live demo hook for **"Verify Skill (AI Test)"**.
 - Verified double-run idempotency against Neon (`Run 2`: `0` rows inserted across users, jobs, assessments, share links, and JSONL events) and verified `proofpath_app` RLS isolation + zero private leaks on Asha's public verify payload.
+
+---
+
+## 12. Manual Review Decision Actions (`POST /v1/admin/jobs/{job_id}/review`)
+
+- **Migration (`migrations/versions/0005_manual_review_actions.py`, applied to Neon `muddy-dew-85349874`):**
+  - Added `'MANUALLY_VERIFIED'` to `ck_jobs_verif_level` and `'JOB_MANUALLY_APPROVED'` / `'JOB_MANUALLY_REJECTED'` to `ck_audit_action`.
+  - Updated `app.jobs_guard()` to allow `('COMPLETED','REJECTED')` for manual review rejections.
+  - Updated `jobs_update_platform` RLS policy to include `'placement_officer'` alongside `'admin'` and `'system'`.
+  - Granted least-privilege `UPDATE (verification_level, shareable_with_recruiters) ON app.jobs TO proofpath_app`.
+- **Contracts, Service & API:**
+  - Added `VerificationLevel.MANUALLY_VERIFIED`, `ERROR_RETRYABLE["MANUAL_REVIEW_REJECTED"] = False`, `ManualReviewRequest`, and `ManualReviewResponse`.
+  - Added `review_manual_job()` in `src/proofpath/services/jobs_query.py` and `POST /v1/admin/jobs/{job_id}/review` in `src/proofpath/api/routers/admin.py` (roles: `ADMIN`, `PLACEMENT_OFFICER`; `403` for students, `404` missing/cross-tenant, `409 JOB_NOT_IN_MANUAL_REVIEW` unless `COMPLETED` + `MANUAL_REVIEW`).
+  - `APPROVE` sets `verification_level='MANUALLY_VERIFIED'` and `shareable_with_recruiters = (bucket == 'VERIFIED_CREDENTIAL')`, automatically exposing approved internships on `/verify/:token`. `REJECT` sets `status='REJECTED'`, clears `verification_level=None`, sets `shareable_with_recruiters=false`, stores reviewer note in `last_error` (`MANUAL_REVIEW_REJECTED`), and shows the reason to students.
+  - Updated `list_credentials()` to prefer `job.verification_level` over `extracted_data.verification_level`. Re-exported OpenAPI / JSON Schema snapshots (`export-schemas --check` green).
+- **Frontend UI:**
+  - Added green **Approve** and red **Reject** (prompting for an optional short reason) buttons next to `Preview` in the **Manual Review Queue** in both `AdminConsole.tsx` and `OfficerConsole.tsx`, refreshing the queue after action.
+  - Styled `MANUALLY_VERIFIED` as an emerald badge in `StudentPortal.tsx` and kept the rejection banner accurate for `MANUAL_REVIEW_REJECTED`.
+- **Quality Gate Status:** `ruff check .`, `ruff format --check .` (107 files), `mypy src/proofpath` (75 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (52 passed), and `frontend` (`typecheck`, 10/10 Vitest tests, `vite build`) all passed.
+
+---
+
+## 13. Live Neon/Postgres Analytics Adapter (Officer Console Fix)
+
+- **Root Cause:** `src/proofpath/api/main.py::_build_analytics_query()` returned `StubAnalyticsQueryService()` whenever `ANALYTICS_BACKEND != "bigquery"` (including local `ANALYTICS_BACKEND=jsonl`), so `/v1/analytics/shortlists`, `/v1/analytics/skill-gap`, `/v1/analytics/fairness`, and `/v1/analytics/naac-nirf-summary` always returned empty results. Existing `seed-showcase` students in Neon already had `department` and `graduation_year` populated.
+- **Fix (`src/proofpath/adapters/pg_analytics.py`):**
+  - Added `PostgresAnalyticsQueryService` implementing `AnalyticsQueryService` inside tenant-scoped `system_session(session_factory, tenant_id)` (preserving `FORCE ROW LEVEL SECURITY` and `import-linter` boundaries).
+  - Wired `_build_analytics_query(cfg, session_factory)` in `src/proofpath/api/main.py` to return `PostgresAnalyticsQueryService` when `analytics_backend != "bigquery"`.
+  - Added `DOCUMENT_TYPE` to `audit_dimension` in `ports/analytics.py`, `adapters/bq_analytics.py`, `api/routers/analytics.py`, `frontend/src/api/client.ts`, and `frontend/src/views/OfficerConsole.tsx`. Re-exported OpenAPI schema.
+- **Live Verification Against Neon (`muddy-dew-85349874` via temp `uvicorn` on `:8001`):**
+  - `Shortlists (Python, any)`: `200`, `5` students (`demo-college-a` only); `demo-college-b` officer saw `0` `demo-college-a` students.
+  - `Skill-Gap Heatmap`: `200`, `60` cohort × skill cells (e.g. `CSE/2027/LLM Engineering`, `CRITICAL`, `0.75`).
+  - `Fairness Audit`: `200`, `14` rows (`flagged_only=true` returned `2` `REVIEW` rows; `GENDER`/`SOCIAL_CATEGORY` suppressed below `n=5`).
+  - `NAAC / NIRF (2026-27, ALL)`: `200`, `6` rows (`ENROLLED_STUDENTS=6`, `VERIFIED_MOOC_CERTS=16`, `VERIFIED_INTERNSHIPS=5`, `PLACEMENT_OFFERS_RECORDED=3`, `AI_ASSESSED_STUDENTS=5`, `AI_AVG_PROFICIENCY=74.9%`); CSV export `200` (`8` lines).
+  - Student RBAC (`asha@demo-a.edu.in`): `403` on all 4 `/v1/analytics/*` routes.
+- **Quality Gate Status:** `ruff check .`, `ruff format --check .` (109 files), `mypy src/proofpath` (76 files), `lint-imports` (4 kept, 0 broken), `export-schemas --check`, `pytest tests/unit` (56 passed), and `frontend` (`typecheck`, 10/10 Vitest, `vite build`) all passed.

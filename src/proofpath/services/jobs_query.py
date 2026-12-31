@@ -17,6 +17,7 @@ from proofpath.contracts.api import (
     JobError,
     JobListResponse,
     JobSummary,
+    ManualReviewResponse,
     PreviewUrlResponse,
     StudentRef,
 )
@@ -54,6 +55,7 @@ _STUDENT_ERROR_MESSAGES: dict[str, str] = {
         "Unsupported or sensitive document type (e.g., ID card, marksheet, or unrelated PDF). "
         "The uploaded file has been deleted."
     ),
+    "MANUAL_REVIEW_REJECTED": "Rejected during placement cell manual review.",
 }
 
 
@@ -85,6 +87,11 @@ def _status_detail(job: Job, role: Role) -> str:
             return "Internship offer recorded privately under Placement Records."
         return "Verification completed."
     if st == JobStatus.REJECTED:
+        if job.error_code == "MANUAL_REVIEW_REJECTED":
+            reason = (job.last_error or "").removeprefix("MANUAL_REVIEW_REJECTED: ").strip()
+            return (
+                f"Rejected by placement cell: {reason}" if reason else "Rejected by placement cell."
+            )
         return "Rejected: unsupported or sensitive document type. Uploaded file deleted."
     if st == JobStatus.DUPLICATE_SKIPPED:
         if role == Role.STUDENT and job.is_cross_student_duplicate:
@@ -103,6 +110,8 @@ def _job_error_view(job: Job, role: Role) -> JobError | None:
         job.error_code,
         "Retrying..." if retryable else "Processing failed.",
     )
+    if job.error_code == "MANUAL_REVIEW_REJECTED" and job.last_error:
+        msg = job.last_error.removeprefix("MANUAL_REVIEW_REJECTED: ")
     return JobError(
         code=job.error_code,
         retryable=retryable,
@@ -395,7 +404,11 @@ def list_credentials(
                     for s in cred.skills
                 ],
                 scores=cred.scores,
-                verification_level=cred.verification_level,
+                verification_level=(
+                    VerificationLevel(job.verification_level)
+                    if job.verification_level
+                    else cred.verification_level
+                ),
                 holder_name_match=cred.holder_name_match,
                 warnings=cred.warnings,
                 verified_at=job.terminal_at,
@@ -405,3 +418,79 @@ def list_credentials(
         encode_uuid_cursor(page[-1][0].created_at, page[-1][0].job_id) if has_more else None
     )
     return CredentialListResponse(items=items, next_cursor=next_cursor)
+
+
+def review_manual_job(
+    session_factory: sessionmaker[Session],
+    principal: Principal,
+    *,
+    job_id: UUID,
+    decision: str,
+    note: str | None,
+    request_id: str,
+    ip_address: str | None,
+    user_agent: str | None,
+) -> ManualReviewResponse:
+    if principal.role not in (Role.ADMIN, Role.PLACEMENT_OFFICER):
+        raise ApiError(403, "FORBIDDEN_ROLE", "Only admins or placement officers may review jobs.")
+
+    clean_note = note.strip() if note and note.strip() else None
+    with tenant_session(session_factory, principal) as session:
+        job = session.execute(select(Job).where(Job.job_id == job_id)).scalar_one_or_none()
+        if job is None:
+            raise ApiError(404, "NOT_FOUND", "Job not found.")
+        if (
+            job.status != JobStatus.COMPLETED.value
+            or job.verification_level != VerificationLevel.MANUAL_REVIEW.value
+        ):
+            raise ApiError(
+                409,
+                "JOB_NOT_IN_MANUAL_REVIEW",
+                "Only COMPLETED jobs awaiting MANUAL_REVIEW can be reviewed.",
+            )
+
+        if decision == "APPROVE":
+            job.verification_level = VerificationLevel.MANUALLY_VERIFIED.value
+            job.shareable_with_recruiters = (
+                job.document_bucket == DocumentBucket.VERIFIED_CREDENTIAL.value
+            )
+            audit_action = "JOB_MANUALLY_APPROVED"
+            audit_details: dict[str, str] = {"decision": "APPROVE"}
+        else:
+            reason_text = clean_note or _STUDENT_ERROR_MESSAGES["MANUAL_REVIEW_REJECTED"]
+            job.status = JobStatus.REJECTED.value
+            job.verification_level = None
+            job.shareable_with_recruiters = False
+            job.error_code = "MANUAL_REVIEW_REJECTED"
+            job.error_retryable = False
+            job.last_error = f"MANUAL_REVIEW_REJECTED: {reason_text}"[:2000]
+            audit_action = "JOB_MANUALLY_REJECTED"
+            audit_details = {"decision": "REJECT"}
+
+        if clean_note:
+            audit_details["note"] = clean_note
+
+        write_audit_log(
+            session,
+            tenant_id=principal.tenant_id,
+            actor_user_id=principal.user_id,
+            actor_role=principal.role.value,
+            action=audit_action,
+            resource_type="job",
+            resource_id=str(job.job_id),
+            job_id=job.job_id,
+            request_id=request_id,
+            ip_address=ip_address,
+            user_agent=user_agent,
+            details=audit_details,
+        )
+        return ManualReviewResponse(
+            job_id=job.job_id,
+            status=JobStatus(job.status),
+            verification_level=(
+                VerificationLevel(job.verification_level) if job.verification_level else None
+            ),
+            shareable_with_recruiters=bool(job.shareable_with_recruiters),
+            decision="APPROVE" if decision == "APPROVE" else "REJECT",
+            note=clean_note,
+        )

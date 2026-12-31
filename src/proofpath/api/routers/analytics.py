@@ -148,9 +148,9 @@ def get_skill_gap(
 def get_fairness(
     request: Request,
     graduation_year: int | None = Query(default=None, ge=2000, le=2100),
-    audit_dimension: Literal["GENDER", "SOCIAL_CATEGORY", "DEPARTMENT"] | None = Query(
-        default=None
-    ),
+    audit_dimension: (
+        Literal["GENDER", "SOCIAL_CATEGORY", "DEPARTMENT", "DOCUMENT_TYPE"] | None
+    ) = Query(default=None),
     metric_name: str | None = Query(default=None),
     flagged_only: bool = Query(default=False),
     principal: Principal = Depends(require_roles(Role.PLACEMENT_OFFICER, Role.ADMIN)),

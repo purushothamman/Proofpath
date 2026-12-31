@@ -32,6 +32,7 @@ export type CredentialType =
 
 export type VerificationLevel =
   | "AUTO_VERIFIED"
+  | "MANUALLY_VERIFIED"
   | "MANUAL_REVIEW"
   | "NEEDS_REVIEW"
   | "CLAIMED_ONLY"
@@ -245,6 +246,20 @@ export interface BulkReplayItemResult {
 
 export interface BulkReplayResponse {
   results: BulkReplayItemResult[];
+}
+
+export interface ManualReviewRequest {
+  decision: "APPROVE" | "REJECT";
+  note?: string | null;
+}
+
+export interface ManualReviewResponse {
+  job_id: string;
+  status: JobStatus;
+  verification_level: VerificationLevel | null;
+  shareable_with_recruiters: boolean;
+  decision: "APPROVE" | "REJECT";
+  note: string | null;
 }
 
 export interface MatchedSkillView {

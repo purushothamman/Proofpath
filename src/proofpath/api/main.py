@@ -11,10 +11,10 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
+from sqlalchemy.orm import Session, sessionmaker
 
 from proofpath.adapters.bq_analytics import (
     BigQueryAnalyticsQueryService,
-    StubAnalyticsQueryService,
 )
 from proofpath.adapters.gcs_storage import GcsBlobStorage
 from proofpath.adapters.groq_assessment import (
@@ -24,6 +24,7 @@ from proofpath.adapters.groq_assessment import (
 from proofpath.adapters.local_dispatch import InProcessWorkerDispatcher
 from proofpath.adapters.local_storage import LocalBlobStorage
 from proofpath.adapters.memory_publisher import InMemoryPublisher
+from proofpath.adapters.pg_analytics import PostgresAnalyticsQueryService
 from proofpath.adapters.pubsub_publisher import PubSubPublisher
 from proofpath.api.deps import AppContainer
 from proofpath.api.errors import register_error_handlers
@@ -75,14 +76,17 @@ def _build_publisher(settings: Settings) -> EventPublisher:
     return PubSubPublisher()
 
 
-def _build_analytics_query(settings: Settings) -> AnalyticsQueryService:
+def _build_analytics_query(
+    settings: Settings,
+    session_factory: sessionmaker[Session],
+) -> AnalyticsQueryService:
     if settings.analytics_backend == "bigquery":
         return BigQueryAnalyticsQueryService(
             project_id=settings.gcp_project_id,
             marts_dataset=settings.bq_marts_dataset,
             max_bytes_billed=settings.bq_max_bytes_billed,
         )
-    return StubAnalyticsQueryService()
+    return PostgresAnalyticsQueryService(session_factory)
 
 
 def _build_assessment_generator(settings: Settings) -> AssessmentGenerator:
@@ -118,7 +122,7 @@ def create_app(
         resolved_publisher = InMemoryPublisher(on_publish=local_dispatcher.dispatch)
     else:
         resolved_publisher = _build_publisher(cfg)
-    resolved_analytics_query = analytics_query or _build_analytics_query(cfg)
+    resolved_analytics_query = analytics_query or _build_analytics_query(cfg, session_factory)
     resolved_assessment_generator = assessment_generator or _build_assessment_generator(cfg)
     keyset = JwtKeySet(
         cfg.jwt_signing_keys_json.get_secret_value(),

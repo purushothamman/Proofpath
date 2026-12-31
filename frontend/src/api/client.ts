@@ -15,6 +15,8 @@ import type {
   JobDetail,
   JobListResponse,
   JobStatus,
+  ManualReviewRequest,
+  ManualReviewResponse,
   MeResponse,
   NaacNirfResponse,
   PolicyResponse,
@@ -113,6 +115,7 @@ export interface ApiClient {
   }): Promise<CredentialListResponse>;
   replayJob(jobId: string, reason: string): Promise<ReplayAcceptedResponse>;
   bulkReplayJobs(jobIds: string[], reason: string): Promise<BulkReplayResponse>;
+  reviewJob(jobId: string, payload: ManualReviewRequest): Promise<ManualReviewResponse>;
   getShortlists(params: {
     skills: string;
     match?: "all" | "any";
@@ -133,7 +136,7 @@ export interface ApiClient {
   }): Promise<SkillGapResponse>;
   getFairness(params?: {
     graduation_year?: number;
-    audit_dimension?: "GENDER" | "SOCIAL_CATEGORY" | "DEPARTMENT";
+    audit_dimension?: "GENDER" | "SOCIAL_CATEGORY" | "DEPARTMENT" | "DOCUMENT_TYPE";
     flagged_only?: boolean;
   }): Promise<FairnessResponse>;
   getNaacNirfSummary(params: {
@@ -277,6 +280,13 @@ export function createApiClient(
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ job_ids: jobIds, reason }),
+      });
+    },
+    reviewJob(jobId, payload) {
+      return requestJson<ManualReviewResponse>(`/v1/admin/jobs/${jobId}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
     },
     getShortlists(params) {

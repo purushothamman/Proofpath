@@ -32,6 +32,7 @@ export function OfficerConsole() {
   const { api } = useAuth();
   const [tab, setTab] = useState<Tab>("shortlists");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Shortlist state
   const [skillsInput, setSkillsInput] = useState("python, sql");
@@ -45,7 +46,9 @@ export function OfficerConsole() {
   const [gapCells, setGapCells] = useState<SkillGapCell[]>([]);
 
   // Fairness state
-  const [fairnessDim, setFairnessDim] = useState<"" | "GENDER" | "SOCIAL_CATEGORY" | "DEPARTMENT">("");
+  const [fairnessDim, setFairnessDim] = useState<
+    "" | "GENDER" | "SOCIAL_CATEGORY" | "DEPARTMENT" | "DOCUMENT_TYPE"
+  >("");
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [fairnessRows, setFairnessRows] = useState<FairnessAuditRow[]>([]);
 
@@ -56,6 +59,7 @@ export function OfficerConsole() {
 
   // Manual review & skill readiness state
   const [reviewJobs, setReviewJobs] = useState<JobSummary[]>([]);
+  const [reviewingJobId, setReviewingJobId] = useState<string | null>(null);
   const [skillSummary, setSkillSummary] = useState<AssessmentAnalyticsSummaryResponse | null>(null);
 
   async function loadReview() {
@@ -162,6 +166,31 @@ export function OfficerConsole() {
     }
   }
 
+  async function handleReviewDecision(jobId: string, decision: "APPROVE" | "REJECT") {
+    let note: string | null = null;
+    if (decision === "REJECT") {
+      const reason = window.prompt("Optional short reason for rejecting this submission:");
+      if (reason === null) return;
+      note = reason.trim() || null;
+    }
+    setError(null);
+    setNotice(null);
+    setReviewingJobId(jobId);
+    try {
+      await api.reviewJob(jobId, { decision, note });
+      setNotice(
+        decision === "APPROVE"
+          ? "Submission approved and marked MANUALLY_VERIFIED."
+          : "Submission rejected.",
+      );
+      await loadReview();
+    } catch (err) {
+      if (err instanceof ApiClientError) setError(`${err.code}: ${err.message}`);
+    } finally {
+      setReviewingJobId(null);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
@@ -197,6 +226,11 @@ export function OfficerConsole() {
         ))}
       </div>
 
+      {notice && (
+        <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          {notice}
+        </div>
+      )}
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
@@ -391,13 +425,31 @@ export function OfficerConsole() {
                         )}
                       </td>
                       <td className="py-2">
-                        <button
-                          type="button"
-                          onClick={() => void handlePreview(j.job_id)}
-                          className="text-xs font-medium text-indigo-600 hover:underline"
-                        >
-                          Preview
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handlePreview(j.job_id)}
+                            className="text-xs font-medium text-indigo-600 hover:underline"
+                          >
+                            Preview
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingJobId === j.job_id}
+                            onClick={() => void handleReviewDecision(j.job_id, "APPROVE")}
+                            className="rounded bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingJobId === j.job_id}
+                            onClick={() => void handleReviewDecision(j.job_id, "REJECT")}
+                            className="rounded bg-red-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -540,7 +592,14 @@ export function OfficerConsole() {
               aria-label="Audit dimension"
               value={fairnessDim}
               onChange={(e) =>
-                setFairnessDim(e.target.value as "" | "GENDER" | "SOCIAL_CATEGORY" | "DEPARTMENT")
+                setFairnessDim(
+                  e.target.value as
+                    | ""
+                    | "GENDER"
+                    | "SOCIAL_CATEGORY"
+                    | "DEPARTMENT"
+                    | "DOCUMENT_TYPE",
+                )
               }
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
             >
@@ -548,6 +607,7 @@ export function OfficerConsole() {
               <option value="GENDER">GENDER</option>
               <option value="SOCIAL_CATEGORY">SOCIAL_CATEGORY</option>
               <option value="DEPARTMENT">DEPARTMENT</option>
+              <option value="DOCUMENT_TYPE">DOCUMENT_TYPE</option>
             </select>
             <label className="inline-flex items-center gap-1.5 text-sm text-slate-700">
               <input

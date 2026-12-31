@@ -22,6 +22,7 @@ export function AdminConsole() {
   // DLQ, manual review & skill readiness state
   const [dlqJobs, setDlqJobs] = useState<JobSummary[]>([]);
   const [reviewJobs, setReviewJobs] = useState<JobSummary[]>([]);
+  const [reviewingJobId, setReviewingJobId] = useState<string | null>(null);
   const [skillSummary, setSkillSummary] = useState<AssessmentAnalyticsSummaryResponse | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [replayReason, setReplayReason] = useState("");
@@ -84,6 +85,31 @@ export function AdminConsole() {
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err) {
       if (err instanceof ApiClientError) setError(`${err.code}: ${err.message}`);
+    }
+  }
+
+  async function handleReviewDecision(jobId: string, decision: "APPROVE" | "REJECT") {
+    let note: string | null = null;
+    if (decision === "REJECT") {
+      const reason = window.prompt("Optional short reason for rejecting this submission:");
+      if (reason === null) return;
+      note = reason.trim() || null;
+    }
+    setError(null);
+    setNotice(null);
+    setReviewingJobId(jobId);
+    try {
+      await api.reviewJob(jobId, { decision, note });
+      setNotice(
+        decision === "APPROVE"
+          ? "Submission approved and marked MANUALLY_VERIFIED."
+          : "Submission rejected.",
+      );
+      await loadReview();
+    } catch (err) {
+      if (err instanceof ApiClientError) setError(`${err.code}: ${err.message}`);
+    } finally {
+      setReviewingJobId(null);
     }
   }
 
@@ -389,13 +415,31 @@ export function AdminConsole() {
                         )}
                       </td>
                       <td className="py-2">
-                        <button
-                          type="button"
-                          onClick={() => void handlePreview(j.job_id)}
-                          className="text-xs font-medium text-indigo-600 hover:underline"
-                        >
-                          Preview
-                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void handlePreview(j.job_id)}
+                            className="text-xs font-medium text-indigo-600 hover:underline"
+                          >
+                            Preview
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingJobId === j.job_id}
+                            onClick={() => void handleReviewDecision(j.job_id, "APPROVE")}
+                            className="rounded bg-emerald-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={reviewingJobId === j.job_id}
+                            onClick={() => void handleReviewDecision(j.job_id, "REJECT")}
+                            className="rounded bg-red-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

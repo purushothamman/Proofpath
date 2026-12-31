@@ -51,6 +51,7 @@ function badgeClass(status: JobStatus): string {
 function levelBadgeClass(level: string): string {
   switch (level) {
     case "AUTO_VERIFIED":
+    case "MANUALLY_VERIFIED":
       return "bg-emerald-100 text-emerald-800";
     case "MANUAL_REVIEW":
     case "NEEDS_REVIEW":
@@ -325,10 +326,20 @@ export function StudentPortal() {
             role="alert"
             className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
           >
-            {rejectedJobs.length} upload{rejectedJobs.length > 1 ? "s were" : " was"} rejected as an
-            unsupported or sensitive document ({rejectedJobs[0].original_filename}:{" "}
-            {rejectedJobs[0].error_code ?? "INVALID_DOCUMENT_TYPE"}). The file was deleted from
-            storage for privacy.
+            {rejectedJobs[0].error_code === "MANUAL_REVIEW_REJECTED" ? (
+              <>
+                {rejectedJobs.length} upload{rejectedJobs.length > 1 ? "s were" : " was"} rejected
+                during placement cell manual review ({rejectedJobs[0].original_filename}:{" "}
+                {rejectedJobs[0].error_code}).
+              </>
+            ) : (
+              <>
+                {rejectedJobs.length} upload{rejectedJobs.length > 1 ? "s were" : " was"} rejected
+                as an unsupported or sensitive document ({rejectedJobs[0].original_filename}:{" "}
+                {rejectedJobs[0].error_code ?? "INVALID_DOCUMENT_TYPE"}). The file was deleted from
+                storage for privacy.
+              </>
+            )}
           </div>
         )}
       </section>

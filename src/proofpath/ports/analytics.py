@@ -68,7 +68,9 @@ class AnalyticsQueryService(Protocol):
         tenant_id: UUID,
         *,
         graduation_year: int | None = None,
-        audit_dimension: Literal["GENDER", "SOCIAL_CATEGORY", "DEPARTMENT"] | None = None,
+        audit_dimension: (
+            Literal["GENDER", "SOCIAL_CATEGORY", "DEPARTMENT", "DOCUMENT_TYPE"] | None
+        ) = None,
         metric_name: str | None = None,
         flagged_only: bool = False,
     ) -> FairnessResponse: ...

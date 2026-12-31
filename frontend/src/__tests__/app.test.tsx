@@ -1034,4 +1034,113 @@ describe("ProofPath React UI", () => {
     await screen.findByText("Verification Link Unavailable");
     window.history.pushState({}, "", origPath);
   });
+
+  it("approves and rejects manual review items from Admin Console and refreshes queue", async () => {
+    let items = [
+      {
+        job_id: "j-int-1",
+        status: "COMPLETED",
+        submitted_by: { user_id: "s1", full_name: "Asha Rao", roll_number: "21CSE042" },
+        original_filename: "intern_a.pdf",
+        document_type_hint: "INTERNSHIP_CERTIFICATE",
+        document_type: "INTERNSHIP_COMPLETION",
+        document_bucket: "VERIFIED_CREDENTIAL",
+        risk_flags: ["PERSONAL_EMAIL_DOMAIN"],
+        shareable_with_recruiters: false,
+        verification_level: "MANUAL_REVIEW",
+        error_code: null,
+        error_retryable: null,
+        attempt_count: 1,
+        replay_count: 0,
+        created_at: "2026-12-31T10:00:00Z",
+        terminal_at: "2026-12-31T10:00:05Z",
+      },
+      {
+        job_id: "j-int-2",
+        status: "COMPLETED",
+        submitted_by: { user_id: "s2", full_name: "Rohan D", roll_number: "21CSE043" },
+        original_filename: "intern_b.pdf",
+        document_type_hint: "INTERNSHIP_CERTIFICATE",
+        document_type: "INTERNSHIP_COMPLETION",
+        document_bucket: "VERIFIED_CREDENTIAL",
+        risk_flags: ["MISSING_SIGNATORY"],
+        shareable_with_recruiters: false,
+        verification_level: "MANUAL_REVIEW",
+        error_code: null,
+        error_retryable: null,
+        attempt_count: 1,
+        replay_count: 0,
+        created_at: "2026-12-31T10:01:00Z",
+        terminal_at: "2026-12-31T10:01:05Z",
+      },
+    ];
+    const decisions: Array<{ url: string; body: unknown }> = [];
+    vi.spyOn(window, "prompt").mockReturnValue("Invalid signatory");
+
+    const fetchMock = makeFetchMock((url, init) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-adm",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u3", tenant_id: "t1", role: "admin", full_name: "Meera" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u3",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "admin",
+          full_name: "Meera",
+          email: "admin@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.endsWith("/review") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        decisions.push({ url, body });
+        const id = url.split("/")[4];
+        items = items.filter((j) => j.job_id !== id);
+        return jsonResponse({
+          job_id: id,
+          status: body.decision === "APPROVE" ? "COMPLETED" : "REJECTED",
+          verification_level: body.decision === "APPROVE" ? "MANUALLY_VERIFIED" : null,
+          shareable_with_recruiters: body.decision === "APPROVE",
+          decision: body.decision,
+          note: body.note ?? null,
+        });
+      }
+      if (url.includes("verification_level=MANUAL_REVIEW")) {
+        return jsonResponse({ items, next_cursor: null });
+      }
+      if (url.startsWith("/v1/jobs")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("admin@demo-a.edu.in");
+    await screen.findByRole("button", { name: "Manual Review" });
+    fireEvent.click(screen.getByRole("button", { name: "Manual Review" }));
+    await screen.findByText("intern_a.pdf");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
+    await screen.findByText(/MANUALLY_VERIFIED/);
+    expect(screen.queryByText("intern_a.pdf")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    await screen.findByText("No submissions awaiting manual review.");
+
+    expect(decisions).toEqual([
+      { url: "/v1/admin/jobs/j-int-1/review", body: { decision: "APPROVE", note: null } },
+      {
+        url: "/v1/admin/jobs/j-int-2/review",
+        body: { decision: "REJECT", note: "Invalid signatory" },
+      },
+    ]);
+  });
 });

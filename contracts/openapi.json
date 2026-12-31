@@ -1975,6 +1975,90 @@
         "title": "LlmScoreType",
         "type": "string"
       },
+      "ManualReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "ManualReviewRequest",
+        "type": "object"
+      },
+      "ManualReviewResponse": {
+        "properties": {
+          "decision": {
+            "enum": [
+              "APPROVE",
+              "REJECT"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "shareable_with_recruiters": {
+            "title": "Shareable With Recruiters",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/JobStatus"
+          },
+          "verification_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "job_id",
+          "status",
+          "verification_level",
+          "shareable_with_recruiters",
+          "decision"
+        ],
+        "title": "ManualReviewResponse",
+        "type": "object"
+      },
       "MatchedSkillView": {
         "properties": {
           "evidence_count": {
@@ -3758,6 +3842,7 @@
       "VerificationLevel": {
         "enum": [
           "AUTO_VERIFIED",
+          "MANUALLY_VERIFIED",
           "MANUAL_REVIEW",
           "NEEDS_REVIEW",
           "CLAIMED_ONLY",
@@ -4000,6 +4085,75 @@
           }
         },
         "summary": "Admin List Audit Logs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/v1/admin/jobs/{job_id}/review": {
+      "post": {
+        "operationId": "admin_review_manual_job_v1_admin_jobs__job_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManualReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Review Manual Job",
         "tags": [
           "admin"
         ]
@@ -4426,7 +4580,8 @@
                   "enum": [
                     "GENDER",
                     "SOCIAL_CATEGORY",
-                    "DEPARTMENT"
+                    "DEPARTMENT",
+                    "DOCUMENT_TYPE"
                   ],
                   "type": "string"
                 },

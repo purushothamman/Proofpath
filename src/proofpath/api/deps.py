@@ -18,6 +18,7 @@ from proofpath.db.context import Principal as Principal
 from proofpath.db.context import tenant_session
 from proofpath.db.models import User
 from proofpath.ports.analytics import AnalyticsQueryService
+from proofpath.ports.assessment import AssessmentGenerator
 from proofpath.ports.messaging import EventPublisher
 from proofpath.ports.storage import BlobStorage
 from proofpath.services.auth import JwtKeySet
@@ -32,6 +33,7 @@ class AppContainer:
     publisher: EventPublisher
     keyset: JwtKeySet
     analytics_query: AnalyticsQueryService
+    assessment_generator: AssessmentGenerator
 
 
 def get_container(request: Request) -> AppContainer:

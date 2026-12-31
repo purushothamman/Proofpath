@@ -165,3 +165,62 @@ class AuditLog(Base):
     ip_address: Mapped[str | None] = mapped_column(INET, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+
+
+class SkillAssessment(Base):
+    __tablename__ = "skill_assessments"
+    __table_args__ = {"schema": "app"}
+
+    assessment_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=FetchedValue()
+    )
+    tenant_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    job_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    student_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, default="IN_PROGRESS")
+    overall_proficiency: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    skill_scores: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, server_default=FetchedValue()
+    )
+    weak_skills: Mapped[list[str]] = mapped_column(
+        JSONB, nullable=False, server_default=FetchedValue()
+    )
+    tab_switch_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=FetchedValue()
+    )
+    paste_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=FetchedValue())
+    integrity_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=FetchedValue()
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=FetchedValue()
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AssessmentQuestion(Base):
+    __tablename__ = "assessment_questions"
+    __table_args__ = {"schema": "app"}
+
+    question_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=FetchedValue()
+    )
+    tenant_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    assessment_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    student_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    pool_role: Mapped[str] = mapped_column(Text, nullable=False)
+    difficulty: Mapped[str] = mapped_column(Text, nullable=False)
+    skill_tag: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    code_snippet: Mapped[str | None] = mapped_column(Text, nullable=True)
+    options: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=FetchedValue())
+    correct_option_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rubric: Mapped[str | None] = mapped_column(Text, nullable=True)
+    served_order: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    student_answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    time_spent_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

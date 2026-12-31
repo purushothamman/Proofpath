@@ -17,6 +17,10 @@ from proofpath.adapters.bq_analytics import (
     StubAnalyticsQueryService,
 )
 from proofpath.adapters.gcs_storage import GcsBlobStorage
+from proofpath.adapters.groq_assessment import (
+    FakeAssessmentGenerator,
+    GroqAssessmentGenerator,
+)
 from proofpath.adapters.local_dispatch import InProcessWorkerDispatcher
 from proofpath.adapters.local_storage import LocalBlobStorage
 from proofpath.adapters.memory_publisher import InMemoryPublisher
@@ -26,6 +30,7 @@ from proofpath.api.errors import register_error_handlers
 from proofpath.api.routers import (
     admin,
     analytics,
+    assessments,
     auth,
     credentials,
     dev_blobs,
@@ -42,6 +47,7 @@ from proofpath.observability.logging import (
     reset_log_context,
 )
 from proofpath.ports.analytics import AnalyticsQueryService
+from proofpath.ports.assessment import AssessmentGenerator
 from proofpath.ports.messaging import EventPublisher
 from proofpath.ports.storage import BlobStorage
 from proofpath.services.auth import JwtKeySet
@@ -78,12 +84,23 @@ def _build_analytics_query(settings: Settings) -> AnalyticsQueryService:
     return StubAnalyticsQueryService()
 
 
+def _build_assessment_generator(settings: Settings) -> AssessmentGenerator:
+    if settings.extractor_backend == "groq" and settings.groq_api_key is not None:
+        return GroqAssessmentGenerator(
+            api_key=settings.groq_api_key.get_secret_value(),
+            model=settings.groq_model,
+            timeout_seconds=float(settings.gemini_timeout_seconds),
+        )
+    return FakeAssessmentGenerator()
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     storage: BlobStorage | None = None,
     publisher: EventPublisher | None = None,
     analytics_query: AnalyticsQueryService | None = None,
+    assessment_generator: AssessmentGenerator | None = None,
     verify_db_role_on_startup: bool = True,
 ) -> FastAPI:
     cfg = settings or get_settings()
@@ -101,6 +118,7 @@ def create_app(
     else:
         resolved_publisher = _build_publisher(cfg)
     resolved_analytics_query = analytics_query or _build_analytics_query(cfg)
+    resolved_assessment_generator = assessment_generator or _build_assessment_generator(cfg)
     keyset = JwtKeySet(
         cfg.jwt_signing_keys_json.get_secret_value(),
         issuer=cfg.jwt_issuer,
@@ -116,6 +134,7 @@ def create_app(
         publisher=resolved_publisher,
         keyset=keyset,
         analytics_query=resolved_analytics_query,
+        assessment_generator=resolved_assessment_generator,
     )
 
     @asynccontextmanager
@@ -186,6 +205,7 @@ def create_app(
     app.include_router(submissions.router)
     app.include_router(jobs.router)
     app.include_router(credentials.router)
+    app.include_router(assessments.router)
     app.include_router(analytics.router)
     app.include_router(admin.router)
     if cfg.environment == "local":

@@ -110,6 +110,293 @@
         "title": "AdminPatchUserRequest",
         "type": "object"
       },
+      "AssessmentAnalyticsSummaryResponse": {
+        "properties": {
+          "avg_proficiency": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Proficiency"
+          },
+          "flagged_count": {
+            "title": "Flagged Count",
+            "type": "integer"
+          },
+          "recent_assessments": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSummaryItem"
+            },
+            "title": "Recent Assessments",
+            "type": "array"
+          },
+          "total_completed": {
+            "title": "Total Completed",
+            "type": "integer"
+          },
+          "weak_skills": {
+            "items": {
+              "$ref": "#/components/schemas/WeakSkillAggregate"
+            },
+            "title": "Weak Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "total_completed",
+          "flagged_count",
+          "avg_proficiency"
+        ],
+        "title": "AssessmentAnalyticsSummaryResponse",
+        "type": "object"
+      },
+      "AssessmentDetailResponse": {
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "certificate_title": {
+            "title": "Certificate Title",
+            "type": "string"
+          },
+          "certificate_verification_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "current_question_number": {
+            "title": "Current Question Number",
+            "type": "integer"
+          },
+          "integrity_status": {
+            "$ref": "#/components/schemas/IntegrityStatus",
+            "default": "CLEAN"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "next_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudentQuestionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overall_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Proficiency"
+          },
+          "paste_count": {
+            "default": 0,
+            "title": "Paste Count",
+            "type": "integer"
+          },
+          "question_reviews": {
+            "items": {
+              "$ref": "#/components/schemas/GradedQuestionReview"
+            },
+            "title": "Question Reviews",
+            "type": "array"
+          },
+          "skill_scores": {
+            "items": {
+              "$ref": "#/components/schemas/SkillProficiencyItem"
+            },
+            "title": "Skill Scores",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          },
+          "tab_switch_count": {
+            "default": 0,
+            "title": "Tab Switch Count",
+            "type": "integer"
+          },
+          "total_questions": {
+            "default": 5,
+            "title": "Total Questions",
+            "type": "integer"
+          },
+          "weak_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Weak Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "job_id",
+          "certificate_title",
+          "certificate_verification_level",
+          "status",
+          "current_question_number",
+          "started_at"
+        ],
+        "title": "AssessmentDetailResponse",
+        "type": "object"
+      },
+      "AssessmentListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentSummaryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "AssessmentListResponse",
+        "type": "object"
+      },
+      "AssessmentStatus": {
+        "enum": [
+          "IN_PROGRESS",
+          "COMPLETED"
+        ],
+        "title": "AssessmentStatus",
+        "type": "string"
+      },
+      "AssessmentSummaryItem": {
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "certificate_title": {
+            "title": "Certificate Title",
+            "type": "string"
+          },
+          "certificate_verification_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "integrity_status": {
+            "$ref": "#/components/schemas/IntegrityStatus"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "overall_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Proficiency"
+          },
+          "paste_count": {
+            "title": "Paste Count",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          },
+          "student": {
+            "$ref": "#/components/schemas/StudentRef"
+          },
+          "tab_switch_count": {
+            "title": "Tab Switch Count",
+            "type": "integer"
+          },
+          "weak_skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Weak Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "job_id",
+          "student",
+          "certificate_title",
+          "certificate_verification_level",
+          "status",
+          "overall_proficiency",
+          "tab_switch_count",
+          "paste_count",
+          "integrity_status",
+          "started_at"
+        ],
+        "title": "AssessmentSummaryItem",
+        "type": "object"
+      },
       "AuditLogItem": {
         "properties": {
           "action": {
@@ -351,6 +638,21 @@
           "results"
         ],
         "title": "BulkReplayResponse",
+        "type": "object"
+      },
+      "CreateAssessmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "CreateAssessmentRequest",
         "type": "object"
       },
       "CredentialItem": {
@@ -1066,6 +1368,99 @@
         "title": "Gender",
         "type": "string"
       },
+      "GradedQuestionReview": {
+        "properties": {
+          "difficulty": {
+            "$ref": "#/components/schemas/QuestionDifficulty"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "is_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Correct"
+          },
+          "pool_role": {
+            "$ref": "#/components/schemas/QuestionPoolRole"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_number": {
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "skill_tag": {
+            "title": "Skill Tag",
+            "type": "string"
+          },
+          "student_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Answer"
+          },
+          "time_spent_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Spent Seconds"
+          }
+        },
+        "required": [
+          "question_number",
+          "pool_role",
+          "difficulty",
+          "skill_tag",
+          "prompt",
+          "student_answer",
+          "is_correct",
+          "score"
+        ],
+        "title": "GradedQuestionReview",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1091,6 +1486,14 @@
         ],
         "title": "HealthResponse",
         "type": "object"
+      },
+      "IntegrityStatus": {
+        "enum": [
+          "CLEAN",
+          "FLAGGED"
+        ],
+        "title": "IntegrityStatus",
+        "type": "string"
       },
       "InternshipMetadata": {
         "additionalProperties": false,
@@ -1892,6 +2295,15 @@
         "title": "PreviewUrlResponse",
         "type": "object"
       },
+      "ProficiencyBand": {
+        "enum": [
+          "STRONG",
+          "MODERATE",
+          "NEEDS_IMPROVEMENT"
+        ],
+        "title": "ProficiencyBand",
+        "type": "string"
+      },
       "ProgramType": {
         "enum": [
           "BTECH",
@@ -1913,6 +2325,24 @@
           "OTHER"
         ],
         "title": "ProgramType",
+        "type": "string"
+      },
+      "QuestionDifficulty": {
+        "enum": [
+          "EASY",
+          "MEDIUM",
+          "HARD"
+        ],
+        "title": "QuestionDifficulty",
+        "type": "string"
+      },
+      "QuestionPoolRole": {
+        "enum": [
+          "ADAPTIVE_MCQ",
+          "SPOT_THE_FLAW",
+          "TROUBLESHOOTING"
+        ],
+        "title": "QuestionPoolRole",
         "type": "string"
       },
       "ReadyResponse": {
@@ -2239,6 +2669,66 @@
         "title": "SkillGapCell",
         "type": "object"
       },
+      "SkillGapProfileItem": {
+        "properties": {
+          "assessed_proficiency": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed Proficiency"
+          },
+          "assessment_level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProficiencyBand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "certificate_statuses": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Certificate Statuses",
+            "type": "array"
+          },
+          "certificate_verified": {
+            "title": "Certificate Verified",
+            "type": "boolean"
+          },
+          "claimed_on_resume": {
+            "default": false,
+            "title": "Claimed On Resume",
+            "type": "boolean"
+          },
+          "name_normalized": {
+            "title": "Name Normalized",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/SkillVerdict"
+          }
+        },
+        "required": [
+          "skill",
+          "name_normalized",
+          "verdict",
+          "certificate_verified"
+        ],
+        "title": "SkillGapProfileItem",
+        "type": "object"
+      },
       "SkillGapResponse": {
         "properties": {
           "cells": {
@@ -2272,6 +2762,43 @@
         ],
         "title": "SkillGapResponse",
         "type": "object"
+      },
+      "SkillProficiencyItem": {
+        "properties": {
+          "assessed_proficiency": {
+            "title": "Assessed Proficiency",
+            "type": "integer"
+          },
+          "certificate_evidence": {
+            "title": "Certificate Evidence",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/ProficiencyBand"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "certificate_evidence",
+          "assessed_proficiency",
+          "level"
+        ],
+        "title": "SkillProficiencyItem",
+        "type": "object"
+      },
+      "SkillVerdict": {
+        "enum": [
+          "PROVEN",
+          "VERIFIED_UNASSESSED",
+          "NEEDS_PRACTICE",
+          "UNVERIFIED_CLAIM"
+        ],
+        "title": "SkillVerdict",
+        "type": "string"
       },
       "SocialCategory": {
         "enum": [
@@ -2487,6 +3014,72 @@
         "title": "StudentProfilePublic",
         "type": "object"
       },
+      "StudentQuestionView": {
+        "description": "Sanitized active question \u2014 never exposes correct_option_index, explanation, or rubric.",
+        "properties": {
+          "code_snippet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Snippet"
+          },
+          "difficulty": {
+            "$ref": "#/components/schemas/QuestionDifficulty"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "pool_role": {
+            "$ref": "#/components/schemas/QuestionPoolRole"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "question_number": {
+            "title": "Question Number",
+            "type": "integer"
+          },
+          "skill_tag": {
+            "title": "Skill Tag",
+            "type": "string"
+          },
+          "time_limit_seconds": {
+            "title": "Time Limit Seconds",
+            "type": "integer"
+          },
+          "total_questions": {
+            "default": 5,
+            "title": "Total Questions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "question_number",
+          "pool_role",
+          "difficulty",
+          "skill_tag",
+          "prompt",
+          "time_limit_seconds"
+        ],
+        "title": "StudentQuestionView",
+        "type": "object"
+      },
       "StudentRef": {
         "properties": {
           "full_name": {
@@ -2525,6 +3118,57 @@
         "title": "StudentRef",
         "type": "object"
       },
+      "StudentSkillProfileResponse": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SkillGapProfileItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "needs_practice_count": {
+            "title": "Needs Practice Count",
+            "type": "integer"
+          },
+          "proven_count": {
+            "title": "Proven Count",
+            "type": "integer"
+          },
+          "student_id": {
+            "format": "uuid",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "total_skills": {
+            "title": "Total Skills",
+            "type": "integer"
+          },
+          "unverified_claim_count": {
+            "title": "Unverified Claim Count",
+            "type": "integer"
+          },
+          "verified_unassessed_count": {
+            "title": "Verified Unassessed Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "student_id",
+          "full_name",
+          "total_skills",
+          "proven_count",
+          "verified_unassessed_count",
+          "needs_practice_count",
+          "unverified_claim_count"
+        ],
+        "title": "StudentSkillProfileResponse",
+        "type": "object"
+      },
       "SubmissionAcceptedResponse": {
         "properties": {
           "created_at": {
@@ -2558,6 +3202,67 @@
           "created_at"
         ],
         "title": "SubmissionAcceptedResponse",
+        "type": "object"
+      },
+      "SubmitAnswerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Text"
+          },
+          "paste_count": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Paste Count",
+            "type": "integer"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "selected_option_index": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Option Index"
+          },
+          "tab_switch_count": {
+            "default": 0,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Tab Switch Count",
+            "type": "integer"
+          },
+          "time_spent_seconds": {
+            "default": 0,
+            "maximum": 3600.0,
+            "minimum": 0.0,
+            "title": "Time Spent Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id"
+        ],
+        "title": "SubmitAnswerRequest",
         "type": "object"
       },
       "TenantPolicy": {
@@ -2857,6 +3562,29 @@
         ],
         "title": "VerificationLevel",
         "type": "string"
+      },
+      "WeakSkillAggregate": {
+        "properties": {
+          "avg_proficiency": {
+            "title": "Avg Proficiency",
+            "type": "number"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "student_count": {
+            "title": "Student Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skill",
+          "student_count",
+          "avg_proficiency"
+        ],
+        "title": "WeakSkillAggregate",
+        "type": "object"
       }
     }
   },
@@ -3946,6 +4674,289 @@
         ]
       }
     },
+    "/v1/assessments": {
+      "get": {
+        "operationId": "read_assessments_v1_assessments_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Assessments",
+        "tags": [
+          "assessments"
+        ]
+      },
+      "post": {
+        "operationId": "create_assessment_v1_assessments_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAssessmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Assessment",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/v1/assessments/summary": {
+      "get": {
+        "operationId": "read_assessments_summary_v1_assessments_summary_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentAnalyticsSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Assessments Summary",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/v1/assessments/{assessment_id}": {
+      "get": {
+        "operationId": "read_assessment_v1_assessments__assessment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Assessment",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/v1/assessments/{assessment_id}/answer": {
+      "post": {
+        "operationId": "answer_assessment_question_v1_assessments__assessment_id__answer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Answer Assessment Question",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
     "/v1/auth/password": {
       "post": {
         "operationId": "update_password_v1_auth_password_post",
@@ -4700,6 +5711,114 @@
         "summary": "Read Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/v1/students/me/skill-profile": {
+      "get": {
+        "operationId": "read_my_skill_profile_v1_students_me_skill_profile_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentSkillProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read My Skill Profile",
+        "tags": [
+          "assessments"
+        ]
+      }
+    },
+    "/v1/students/{student_id}/skill-profile": {
+      "get": {
+        "operationId": "read_student_skill_profile_v1_students__student_id__skill_profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentSkillProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Student Skill Profile",
+        "tags": [
+          "assessments"
         ]
       }
     },

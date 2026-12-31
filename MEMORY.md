@@ -179,3 +179,20 @@ $env:SMOKE_API_URL = 'http://127.0.0.1:8000'; .venv\Scripts\python.exe scripts/s
   - Added **Manual Review** tab with highlighted `risk_flags` pills to both `AdminConsole.tsx` and `OfficerConsole.tsx`.
 - **Live E2E Verification (Neon + Live Groq `openai/gpt-oss-20b`):**
   - All 5 live uploads passed on the first run: `COURSE_CERTIFICATE` (`AUTO_VERIFIED`), `INTERNSHIP_COMPLETION` (`MANUAL_REVIEW`, `["MISSING_DURATION_OR_DATES", "PERSONAL_EMAIL_DOMAIN"]` visible to admin only), `RESUME` (`CAREER_PROFILE` / `CLAIMED_ONLY`, 7 claimed skills), `INTERNSHIP_OFFER` (`PLACEMENT_RECORD` / `OFFER_RECORDED`, 0 skills), and Aadhaar-like `OTHER` (`REJECTED`, `INVALID_DOCUMENT_TYPE`, blob deleted, `JOB_REJECTED` audited).
+
+---
+
+## 9. Phase 2 (New Product Flow): AI Skill Verification Engine & Resume Claim-vs-Proof Gap Check
+
+- **Migration (`migrations/versions/0003_skill_assessments.py`, applied to Neon `muddy-dew-85349874`):**
+  - Created `app.skill_assessments` and `app.assessment_questions` with `ENABLE` + `FORCE ROW LEVEL SECURITY` (restrictive tenant guard, student own-row CRUD, admin/officer tenant read) and `GRANT SELECT, INSERT, UPDATE` to `proofpath_app` (`SELECT` to `proofpath_worker`).
+  - Extended `app.audit_logs` CHECK constraints with `ASSESSMENT_STARTED`, `ASSESSMENT_COMPLETED`, `ASSESSMENT_INTEGRITY_FLAGGED`, and `resource_type='assessment'`.
+- **Engine, Contracts & Adapters:**
+  - Added pure contracts (`src/proofpath/contracts/assessments.py`), port (`src/proofpath/ports/assessment.py`), and `GroqAssessmentGenerator` + deterministic `FakeAssessmentGenerator` (`src/proofpath/adapters/groq_assessment.py`).
+  - **Max 2 Groq calls per attempt:** Call 1 generates an 8-question bank (6 adaptive MCQs: 2 EASY / 2 MEDIUM / 2 HARD, 1 Spot-the-Flaw MCQ, 1 Troubleshooting challenge with rubric); Q1–Q4 are graded deterministically server-side; Call 2 grades Q5 against the rubric (`0..100` + feedback).
+  - Adaptive serving: Q1=`MEDIUM` -> Q2=`HARD` (correct) / `EASY` (wrong) -> Q3 stepped ±1 capped/floored -> Q4=`SPOT_THE_FLAW` -> Q5=`TROUBLESHOOTING`; zero leakage of `correct_option_index`, `explanation`, or `rubric` before completion.
+- **API & Frontend:**
+  - Added `src/proofpath/services/assessments.py` and `src/proofpath/api/routers/assessments.py`: `POST /v1/assessments`, `GET /v1/assessments`, `GET /v1/assessments/summary`, `GET /v1/assessments/{assessment_id}`, `POST /v1/assessments/{assessment_id}/answer`, `GET /v1/students/me/skill-profile`, `GET /v1/students/{student_id}/skill-profile`.
+  - Built `frontend/src/views/AssessmentModal.tsx` (countdown timer 60s/120s, progress `X / 5`, difficulty pill, `visibilitychange` tab-switch & paste counters, final proficiency dashboard) and integrated **"Verify Skill (AI Test)"**, separate Certificate vs. Assessed badges, and **Resume vs. Proof Gap Check** (`PROVEN`, `VERIFIED_UNASSESSED`, `NEEDS_PRACTICE`, `UNVERIFIED_CLAIM`) into `StudentPortal.tsx`, plus **Skill Readiness** tabs in `AdminConsole.tsx` and `OfficerConsole.tsx`.
+- **Live E2E Verification (Neon + Live Groq `openai/gpt-oss-20b`):**
+  - Resume eligibility gate returned `422`; live 5-question assessment completed (`c2cd07df-a4bb-414e-b7db-f9f96f2ff8d9`, adaptive path `["MEDIUM", "EASY", "MEDIUM"]`, `overall_proficiency=62`, `integrity_status="CLEAN"`); `GET /v1/students/me/skill-profile` returned `total=13` (`proven=1`, `needs_practice=1`, `verified_unassessed=9`, `unverified_claim=2`); `vikram`, `kabir`, and `admin@demo-b` all received `404` on Asha's assessment.

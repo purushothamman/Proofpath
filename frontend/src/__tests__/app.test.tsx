@@ -675,4 +675,252 @@ describe("ProofPath React UI", () => {
     expect(screen.getByText("PERSONAL_EMAIL_DOMAIN")).toBeInTheDocument();
     expect(screen.getByText("MISSING_DURATION_OR_DATES")).toBeInTheDocument();
   });
+
+  it("runs Student AI skill test modal and shows Resume vs. Proof gap check & separate badges", async () => {
+    const fetchMock = makeFetchMock((url, init) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-stu",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u1", tenant_id: "t1", role: "student", full_name: "Asha Rao" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u1",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "student",
+          full_name: "Asha Rao",
+          email: "asha@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url.startsWith("/v1/jobs")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      if (url.startsWith("/v1/credentials")) {
+        return jsonResponse({
+          items: [
+            {
+              job_id: "c-course",
+              student: { user_id: "u1", full_name: null, roll_number: null },
+              credential_type: "COURSE_CERTIFICATION",
+              document_type: "COURSE_CERTIFICATE",
+              document_bucket: "VERIFIED_CREDENTIAL",
+              risk_flags: [],
+              shareable_with_recruiters: true,
+              title: "NPTEL Python Course",
+              issuer_name: "NPTEL",
+              issue_date: "2026-02-15",
+              start_date: null,
+              end_date: null,
+              skills: [{ name: "Python", name_normalized: "python", confidence: 0.96 }],
+              scores: [],
+              verification_level: "AUTO_VERIFIED",
+              holder_name_match: "MATCH",
+              warnings: [],
+              verified_at: "2026-12-31T10:00:05Z",
+            },
+          ],
+          next_cursor: null,
+        });
+      }
+      if (url === "/v1/assessments" && init?.method === "POST") {
+        return jsonResponse(
+          {
+            assessment_id: "a-1",
+            job_id: "c-course",
+            certificate_title: "NPTEL Python Course",
+            certificate_verification_level: "AUTO_VERIFIED",
+            status: "IN_PROGRESS",
+            current_question_number: 1,
+            total_questions: 5,
+            next_question: {
+              question_id: "q-1",
+              question_number: 1,
+              total_questions: 5,
+              pool_role: "ADAPTIVE_MCQ",
+              difficulty: "MEDIUM",
+              skill_tag: "Python",
+              prompt: "Which tool manages Python virtual environments?",
+              code_snippet: null,
+              options: ["venv", "chmod", "ls", "tar"],
+              time_limit_seconds: 60,
+            },
+            overall_proficiency: null,
+            skill_scores: [],
+            weak_skills: [],
+            tab_switch_count: 0,
+            paste_count: 0,
+            integrity_status: "CLEAN",
+            started_at: "2026-12-31T10:00:00Z",
+            completed_at: null,
+            question_reviews: [],
+          },
+          201,
+        );
+      }
+      if (url === "/v1/assessments/a-1/answer") {
+        return jsonResponse({
+          assessment_id: "a-1",
+          job_id: "c-course",
+          certificate_title: "NPTEL Python Course",
+          certificate_verification_level: "AUTO_VERIFIED",
+          status: "COMPLETED",
+          current_question_number: 5,
+          total_questions: 5,
+          next_question: null,
+          overall_proficiency: 80,
+          skill_scores: [
+            { skill: "Python", certificate_evidence: true, assessed_proficiency: 80, level: "STRONG" },
+          ],
+          weak_skills: [],
+          tab_switch_count: 0,
+          paste_count: 0,
+          integrity_status: "CLEAN",
+          started_at: "2026-12-31T10:00:00Z",
+          completed_at: "2026-12-31T10:02:00Z",
+          question_reviews: [],
+        });
+      }
+      if (url === "/v1/assessments") {
+        return jsonResponse({
+          items: [
+            {
+              assessment_id: "a-0",
+              job_id: "c-course",
+              student: { user_id: "u1", full_name: null, roll_number: null },
+              certificate_title: "NPTEL Python Course",
+              certificate_verification_level: "AUTO_VERIFIED",
+              status: "COMPLETED",
+              overall_proficiency: 80,
+              weak_skills: [],
+              tab_switch_count: 0,
+              paste_count: 0,
+              integrity_status: "CLEAN",
+              started_at: "2026-12-31T10:00:00Z",
+              completed_at: "2026-12-31T10:02:00Z",
+            },
+          ],
+        });
+      }
+      if (url === "/v1/students/me/skill-profile") {
+        return jsonResponse({
+          student_id: "u1",
+          full_name: "Asha Rao",
+          total_skills: 2,
+          proven_count: 1,
+          verified_unassessed_count: 0,
+          needs_practice_count: 0,
+          unverified_claim_count: 1,
+          items: [
+            {
+              skill: "Python",
+              name_normalized: "python",
+              verdict: "PROVEN",
+              certificate_verified: true,
+              certificate_statuses: ["AUTO_VERIFIED"],
+              assessed_proficiency: 80,
+              assessment_level: "STRONG",
+              claimed_on_resume: true,
+            },
+            {
+              skill: "Kubernetes",
+              name_normalized: "kubernetes",
+              verdict: "UNVERIFIED_CLAIM",
+              certificate_verified: false,
+              certificate_statuses: [],
+              assessed_proficiency: null,
+              assessment_level: null,
+              claimed_on_resume: true,
+            },
+          ],
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("asha@demo-a.edu.in");
+
+    await screen.findByText("Assessed: 80%");
+    expect(screen.getByText("Resume vs. Proof Gap Check")).toBeInTheDocument();
+    expect(screen.getByText("PROVEN")).toBeInTheDocument();
+    expect(screen.getByText("UNVERIFIED_CLAIM")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify Skill (AI Test)" }));
+    await screen.findByText("Which tool manages Python virtual environments?");
+    fireEvent.click(screen.getByRole("button", { name: "venv" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Answer" }));
+    await screen.findByText("Demonstrated Proficiency");
+    expect(screen.getByText("80%")).toBeInTheDocument();
+  });
+
+  it("renders Admin Skill Readiness tab with assessed proficiency and integrity status", async () => {
+    const fetchMock = makeFetchMock((url) => {
+      if (url === "/v1/auth/token") {
+        return jsonResponse({
+          access_token: "tok-adm",
+          token_type: "bearer",
+          expires_in: 3600,
+          user: { user_id: "u3", tenant_id: "t1", role: "admin", full_name: "Meera" },
+        });
+      }
+      if (url === "/v1/me") {
+        return jsonResponse({
+          user_id: "u3",
+          tenant_id: "t1",
+          tenant_slug: "demo-college-a",
+          tenant_name: "Demo College A",
+          role: "admin",
+          full_name: "Meera",
+          email: "admin@demo-a.edu.in",
+          student_profile: null,
+        });
+      }
+      if (url === "/v1/assessments/summary") {
+        return jsonResponse({
+          total_completed: 1,
+          flagged_count: 1,
+          avg_proficiency: 60,
+          weak_skills: [{ skill: "SQL", student_count: 1, avg_proficiency: 40 }],
+          recent_assessments: [
+            {
+              assessment_id: "a-1",
+              job_id: "j-1",
+              student: { user_id: "s1", full_name: "Asha Rao", roll_number: "21CSE042" },
+              certificate_title: "NPTEL Python",
+              certificate_verification_level: "AUTO_VERIFIED",
+              status: "COMPLETED",
+              overall_proficiency: 60,
+              weak_skills: ["SQL"],
+              tab_switch_count: 2,
+              paste_count: 0,
+              integrity_status: "FLAGGED",
+              started_at: "2026-12-31T10:00:00Z",
+              completed_at: "2026-12-31T10:02:00Z",
+            },
+          ],
+        });
+      }
+      if (url.startsWith("/v1/jobs")) {
+        return jsonResponse({ items: [], next_cursor: null });
+      }
+      return jsonResponse({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+    await loginAs("admin@demo-a.edu.in");
+
+    await screen.findByRole("button", { name: "Skill Readiness" });
+    fireEvent.click(screen.getByRole("button", { name: "Skill Readiness" }));
+    await screen.findByText("60%");
+    expect(screen.getByText("FLAGGED")).toBeInTheDocument();
+    expect(screen.getByText(/SQL: 40%/)).toBeInTheDocument();
+  });
 });

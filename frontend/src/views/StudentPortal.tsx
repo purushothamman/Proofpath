@@ -2,13 +2,18 @@ import { useCallback, useEffect, useState } from "react";
 import type { DragEvent, FormEvent } from "react";
 import { ApiClientError } from "../api/client";
 import type {
+  AssessmentDetailResponse,
+  AssessmentSummaryItem,
   CredentialItem,
   CredentialType,
   DocumentBucket,
   JobStatus,
   JobSummary,
+  SkillVerdict,
+  StudentSkillProfileResponse,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { AssessmentModal } from "./AssessmentModal";
 
 const TERMINAL_STATUSES = new Set<JobStatus>([
   "COMPLETED",
@@ -62,6 +67,19 @@ function resolveBucket(item: CredentialItem): DocumentBucket {
   return "VERIFIED_CREDENTIAL";
 }
 
+function verdictBadge(verdict: SkillVerdict): string {
+  switch (verdict) {
+    case "PROVEN":
+      return "bg-emerald-100 text-emerald-800";
+    case "VERIFIED_UNASSESSED":
+      return "bg-indigo-100 text-indigo-800";
+    case "NEEDS_PRACTICE":
+      return "bg-amber-100 text-amber-800";
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
 export function StudentPortal() {
   const { api } = useAuth();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -72,22 +90,60 @@ export function StudentPortal() {
   const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [credentials, setCredentials] = useState<CredentialItem[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentSummaryItem[]>([]);
+  const [skillProfile, setSkillProfile] = useState<StudentSkillProfileResponse | null>(null);
+  const [activeAssessment, setActiveAssessment] = useState<AssessmentDetailResponse | null>(null);
+  const [startingJobId, setStartingJobId] = useState<string | null>(null);
   const [bucketTab, setBucketTab] = useState<BucketTab>("VERIFIED_CREDENTIAL");
 
   const loadData = useCallback(async () => {
     try {
-      const [jobsResp, credsResp] = await Promise.all([
+      const [jobsResp, credsResp, assResp, profResp] = await Promise.all([
         api.listJobs({ limit: 50 }),
         api.listCredentials({ limit: 50 }),
+        api.listAssessments().catch(() => null),
+        api.getMySkillProfile().catch(() => null),
       ]);
       setJobs(jobsResp.items);
       setCredentials(credsResp.items);
+      if (assResp) setAssessments(assResp.items);
+      if (profResp) setSkillProfile(profResp);
     } catch (err) {
       if (err instanceof ApiClientError) {
         setError(`${err.code}: ${err.message}`);
       }
     }
   }, [api]);
+
+  async function handleStartOrOpenAssessment(jobId: string) {
+    setError(null);
+    setStartingJobId(jobId);
+    try {
+      const existing = assessments.find((a) => a.job_id === jobId);
+      if (existing && existing.status === "IN_PROGRESS") {
+        setActiveAssessment(await api.getAssessment(existing.assessment_id));
+      } else {
+        setActiveAssessment(await api.startAssessment(jobId));
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(`${err.code}: ${err.message}`);
+      } else {
+        setError("Could not start AI skill assessment.");
+      }
+    } finally {
+      setStartingJobId(null);
+    }
+  }
+
+  async function handleViewReport(assessmentId: string) {
+    setError(null);
+    try {
+      setActiveAssessment(await api.getAssessment(assessmentId));
+    } catch (err) {
+      if (err instanceof ApiClientError) setError(`${err.code}: ${err.message}`);
+    }
+  }
 
   useEffect(() => {
     void loadData();
@@ -320,36 +376,76 @@ export function StudentPortal() {
 
         {bucketTab === "VERIFIED_CREDENTIAL" && (
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {verifiedItems.map((cred) => (
-              <div key={cred.job_id} className="rounded-lg border border-slate-200 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-medium text-slate-900">{cred.title}</h3>
-                    <p className="text-xs text-slate-500">
-                      {cred.issuer_name ?? "Issuer pending"} ·{" "}
-                      {cred.document_type ?? cred.credential_type}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${levelBadgeClass(cred.verification_level)}`}
-                  >
-                    {cred.verification_level}
-                  </span>
-                </div>
-                {cred.skills.length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {cred.skills.map((s) => (
+            {verifiedItems.map((cred) => {
+              const latestCompleted = assessments.find(
+                (a) => a.job_id === cred.job_id && a.status === "COMPLETED",
+              );
+              const inProgress = assessments.find(
+                (a) => a.job_id === cred.job_id && a.status === "IN_PROGRESS",
+              );
+              return (
+                <div key={cred.job_id} className="rounded-lg border border-slate-200 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-medium text-slate-900">{cred.title}</h3>
+                      <p className="text-xs text-slate-500">
+                        {cred.issuer_name ?? "Issuer pending"} ·{" "}
+                        {cred.document_type ?? cred.credential_type}
+                      </p>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
                       <span
-                        key={s.name_normalized}
-                        className="rounded bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${levelBadgeClass(cred.verification_level)}`}
                       >
-                        {s.name}
+                        {cred.verification_level}
                       </span>
-                    ))}
+                      {latestCompleted && (
+                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
+                          Assessed: {latestCompleted.overall_proficiency ?? 0}%
+                        </span>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+                  {cred.skills.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {cred.skills.map((s) => (
+                        <span
+                          key={s.name_normalized}
+                          className="rounded bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800"
+                        >
+                          {s.name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {cred.skills.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={startingJobId === cred.job_id}
+                        onClick={() => void handleStartOrOpenAssessment(cred.job_id)}
+                        className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
+                      >
+                        {startingJobId === cred.job_id
+                          ? "Generating..."
+                          : inProgress
+                            ? "Resume Skill Test"
+                            : "Verify Skill (AI Test)"}
+                      </button>
+                      {latestCompleted && (
+                        <button
+                          type="button"
+                          onClick={() => void handleViewReport(latestCompleted.assessment_id)}
+                          className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          View Skill Report
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {verifiedItems.length === 0 && (
               <p className="text-sm text-slate-500">No verified credentials yet.</p>
             )}
@@ -424,6 +520,84 @@ export function StudentPortal() {
           </div>
         )}
       </section>
+
+      {skillProfile && skillProfile.items.length > 0 && (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">Resume vs. Proof Gap Check</h2>
+            <div className="flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">
+                Proven: {skillProfile.proven_count}
+              </span>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">
+                Needs Practice: {skillProfile.needs_practice_count}
+              </span>
+              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-indigo-800">
+                Unassessed: {skillProfile.verified_unassessed_count}
+              </span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                Unverified Claim: {skillProfile.unverified_claim_count}
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                  <th className="py-2 pr-4">Skill</th>
+                  <th className="py-2 pr-4">Verdict</th>
+                  <th className="py-2 pr-4">Certificate</th>
+                  <th className="py-2 pr-4">Assessed</th>
+                  <th className="py-2">On Resume</th>
+                </tr>
+              </thead>
+              <tbody>
+                {skillProfile.items.map((item) => (
+                  <tr key={item.name_normalized} className="border-b border-slate-100">
+                    <td className="py-2 pr-4 font-medium text-slate-900">{item.skill}</td>
+                    <td className="py-2 pr-4">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${verdictBadge(item.verdict)}`}
+                      >
+                        {item.verdict}
+                      </span>
+                    </td>
+                    <td className="py-2 pr-4 text-xs text-slate-600">
+                      {item.certificate_verified
+                        ? item.certificate_statuses.join(", ") || "VERIFIED"
+                        : "—"}
+                    </td>
+                    <td className="py-2 pr-4 text-xs text-slate-700">
+                      {item.assessed_proficiency !== null
+                        ? `${item.assessed_proficiency}% (${item.assessment_level ?? ""})`
+                        : "Not taken"}
+                    </td>
+                    <td className="py-2 text-xs text-slate-600">
+                      {item.claimed_on_resume ? "Yes" : "No"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {activeAssessment && (
+        <AssessmentModal
+          assessment={activeAssessment}
+          onClose={() => {
+            setActiveAssessment(null);
+            void loadData();
+          }}
+          onUpdated={(updated) => {
+            setActiveAssessment(updated);
+            if (updated.status === "COMPLETED") {
+              void loadData();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,9 @@
 import type {
   AdminCreateUserRequest,
   AdminPatchUserRequest,
+  AssessmentAnalyticsSummaryResponse,
+  AssessmentDetailResponse,
+  AssessmentListResponse,
   AuditLogListResponse,
   BulkReplayResponse,
   CredentialListResponse,
@@ -19,7 +22,9 @@ import type {
   ReplayAcceptedResponse,
   ShortlistResponse,
   SkillGapResponse,
+  StudentSkillProfileResponse,
   SubmissionAcceptedResponse,
+  SubmitAnswerRequest,
   TenantPolicy,
   TokenRequest,
   TokenResponse,
@@ -147,6 +152,15 @@ export interface ApiClient {
     limit?: number;
     cursor?: string;
   }): Promise<AuditLogListResponse>;
+  startAssessment(jobId: string): Promise<AssessmentDetailResponse>;
+  getAssessment(assessmentId: string): Promise<AssessmentDetailResponse>;
+  submitAssessmentAnswer(
+    assessmentId: string,
+    payload: SubmitAnswerRequest,
+  ): Promise<AssessmentDetailResponse>;
+  listAssessments(): Promise<AssessmentListResponse>;
+  getAssessmentSummary(): Promise<AssessmentAnalyticsSummaryResponse>;
+  getMySkillProfile(): Promise<StudentSkillProfileResponse>;
 }
 
 const API_BASE = (
@@ -302,6 +316,32 @@ export function createApiClient(
     },
     listAuditLogs(params = {}) {
       return requestJson<AuditLogListResponse>(`/v1/admin/audit-logs${toQueryString(params)}`);
+    },
+    startAssessment(jobId) {
+      return requestJson<AssessmentDetailResponse>("/v1/assessments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: jobId }),
+      });
+    },
+    getAssessment(assessmentId) {
+      return requestJson<AssessmentDetailResponse>(`/v1/assessments/${assessmentId}`);
+    },
+    submitAssessmentAnswer(assessmentId, payload) {
+      return requestJson<AssessmentDetailResponse>(`/v1/assessments/${assessmentId}/answer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    },
+    listAssessments() {
+      return requestJson<AssessmentListResponse>("/v1/assessments");
+    },
+    getAssessmentSummary() {
+      return requestJson<AssessmentAnalyticsSummaryResponse>("/v1/assessments/summary");
+    },
+    getMySkillProfile() {
+      return requestJson<StudentSkillProfileResponse>("/v1/students/me/skill-profile");
     },
   };
 }

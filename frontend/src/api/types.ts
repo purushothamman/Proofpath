@@ -429,3 +429,135 @@ export interface AuditLogListResponse {
   items: AuditLogItem[];
   next_cursor: string | null;
 }
+
+// --- Phase 2: AI Skill Assessments & Claim-vs-Proof ---
+
+export type AssessmentStatus = "IN_PROGRESS" | "COMPLETED";
+export type IntegrityStatus = "CLEAN" | "FLAGGED";
+export type QuestionPoolRole = "ADAPTIVE_MCQ" | "SPOT_THE_FLAW" | "TROUBLESHOOTING";
+export type QuestionDifficulty = "EASY" | "MEDIUM" | "HARD";
+export type ProficiencyBand = "STRONG" | "MODERATE" | "NEEDS_IMPROVEMENT";
+export type SkillVerdict =
+  | "PROVEN"
+  | "VERIFIED_UNASSESSED"
+  | "NEEDS_PRACTICE"
+  | "UNVERIFIED_CLAIM";
+
+export interface SubmitAnswerRequest {
+  question_id: string;
+  selected_option_index?: number | null;
+  answer_text?: string | null;
+  time_spent_seconds: number;
+  tab_switch_count: number;
+  paste_count: number;
+}
+
+export interface StudentQuestionView {
+  question_id: string;
+  question_number: number;
+  total_questions: number;
+  pool_role: QuestionPoolRole;
+  difficulty: QuestionDifficulty;
+  skill_tag: string;
+  prompt: string;
+  code_snippet: string | null;
+  options: string[];
+  time_limit_seconds: number;
+}
+
+export interface GradedQuestionReview {
+  question_number: number;
+  pool_role: QuestionPoolRole;
+  difficulty: QuestionDifficulty;
+  skill_tag: string;
+  prompt: string;
+  student_answer: string | null;
+  is_correct: boolean | null;
+  score: number;
+  explanation: string | null;
+  feedback: string | null;
+  time_spent_seconds: number | null;
+}
+
+export interface SkillProficiencyItem {
+  skill: string;
+  certificate_evidence: boolean;
+  assessed_proficiency: number;
+  level: ProficiencyBand;
+}
+
+export interface AssessmentDetailResponse {
+  assessment_id: string;
+  job_id: string;
+  certificate_title: string;
+  certificate_verification_level: VerificationLevel | null;
+  status: AssessmentStatus;
+  current_question_number: number;
+  total_questions: number;
+  next_question: StudentQuestionView | null;
+  overall_proficiency: number | null;
+  skill_scores: SkillProficiencyItem[];
+  weak_skills: string[];
+  tab_switch_count: number;
+  paste_count: number;
+  integrity_status: IntegrityStatus;
+  started_at: string;
+  completed_at: string | null;
+  question_reviews: GradedQuestionReview[];
+}
+
+export interface AssessmentSummaryItem {
+  assessment_id: string;
+  job_id: string;
+  student: StudentRef;
+  certificate_title: string;
+  certificate_verification_level: VerificationLevel | null;
+  status: AssessmentStatus;
+  overall_proficiency: number | null;
+  weak_skills: string[];
+  tab_switch_count: number;
+  paste_count: number;
+  integrity_status: IntegrityStatus;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface AssessmentListResponse {
+  items: AssessmentSummaryItem[];
+}
+
+export interface WeakSkillAggregate {
+  skill: string;
+  student_count: number;
+  avg_proficiency: number;
+}
+
+export interface AssessmentAnalyticsSummaryResponse {
+  total_completed: number;
+  flagged_count: number;
+  avg_proficiency: number | null;
+  weak_skills: WeakSkillAggregate[];
+  recent_assessments: AssessmentSummaryItem[];
+}
+
+export interface SkillGapProfileItem {
+  skill: string;
+  name_normalized: string;
+  verdict: SkillVerdict;
+  certificate_verified: boolean;
+  certificate_statuses: string[];
+  assessed_proficiency: number | null;
+  assessment_level: ProficiencyBand | null;
+  claimed_on_resume: boolean;
+}
+
+export interface StudentSkillProfileResponse {
+  student_id: string;
+  full_name: string;
+  total_skills: number;
+  proven_count: number;
+  verified_unassessed_count: number;
+  needs_practice_count: number;
+  unverified_claim_count: number;
+  items: SkillGapProfileItem[];
+}
